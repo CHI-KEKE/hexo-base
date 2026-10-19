@@ -2,8 +2,8 @@
 title: Stripe Apple Pay：憑證、金鑰與付款全貌
 date: 2026-09-24 14:10:00
 categories: Payment
-top_img: 
-cover : 
+top_img: https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/pay/applepay.png
+cover : https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/pay/applepay.png
 toc:
 toc_number:
 comments :
@@ -24,13 +24,7 @@ tags:
 .sap-diagram{border:1px solid #e4e7f2;border-radius:16px;background:#fbfcff;padding:14px 18px;margin:14px 0 22px;overflow-x:auto}
 .sap-key-diagram svg{min-width:360px}
 .sap-caption{font-size:.87rem;color:#667085;line-height:1.7;margin:-10px 0 22px}
-.sap-roles{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0 20px}
-.sap-role{background:#fff;border:1px solid #e5e7f2;border-left:4px solid #635bff;border-radius:11px;padding:15px 19px;box-shadow:0 4px 12px rgba(34,38,75,.04)}
-.sap-role:nth-child(2){border-left-color:#4879be}
-.sap-role:nth-child(3){border-left-color:#758096}
-.sap-role strong{display:block;color:#252746;font-size:.98rem;margin-bottom:7px}
-.sap-role p{color:#575d6e;font-size:.9rem;line-height:1.8;margin:0}
-.sap-lead code,.sap-caption code,.sap-role code,.sap-note code{background:#eeecff!important;color:#4239a1!important;border-radius:4px;padding:1px 5px}
+.sap-lead code,.sap-caption code,.sap-note code{background:#eeecff!important;color:#4239a1!important;border-radius:4px;padding:1px 5px}
 .sap-note{background:#f1f0ff;border-left:4px solid #635bff;border-radius:0 11px 11px 0;padding:16px 19px;color:#353263;line-height:1.85;margin:20px 0}
 .sap-note strong{color:#29236d}
 [data-theme=dark] .sap-section{color:#e9e8ff}
@@ -39,6 +33,8 @@ tags:
 @media(max-width:760px){.sap-hero{padding:25px 23px}.sap-hero .sap-title{font-size:1.35rem}.sap-diagram{padding:10px}}
 @media(max-width:760px){ #stripe_applepay-5 table{min-width:580px}#stripe_applepay-5 th:first-child,#stripe_applepay-5 td:first-child{white-space:nowrap}}
 .sap-payment-sequence svg{min-width:660px}
+.sap-csr-sequence svg{min-width:680px}
+.sap-certificate-flow svg{min-width:620px}
 #stripe_applepay-6 table{table-layout:fixed;width:100%}
 #stripe_applepay-6 td code{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:760px){ #stripe_applepay-6 table{min-width:580px}}
@@ -58,7 +54,7 @@ tags:
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     merchant["Apple Merchant ID"] -->|指定給| app["iOS App"]
     merchant -->|關聯| certificate["Apple Pay 付款處理憑證"]
@@ -69,7 +65,7 @@ flowchart TB
     classDef stripeStyle fill:#eeecff,stroke:#635bff,color:#342d80,stroke-width:2px
     class merchant,app,certificate apple
     class csr,stripe stripeStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -81,7 +77,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     shop["ShopDefault + ShopSecret"] --> config["GetMobileAppSettings"]
     config -->|pk_test_ 或 pk_live_| app["App + Stripe SDK"]
@@ -95,7 +91,7 @@ flowchart TB
     class shop,config,serverKey setting
     class app application
     class middleware,stripe service
-```
+{% endmermaid %}
 
 </div>
 
@@ -103,11 +99,11 @@ flowchart TB
 
 <div class="sap-section">三種名稱相近，但工作不同的東西</div>
 
-<div class="sap-roles">
-<div class="sap-role"><strong>Apple Merchant ID</strong><p>回答「哪個商家在收款」。App 使用這個 ID 啟用 Apple Pay；同一個 Merchant ID 可以供多個 App 使用。</p></div>
-<div class="sap-role"><strong>憑證中的公鑰</strong><p>回答「Apple Pay 付款資料要用什麼加密」。Apple 加密後，由持有對應私鑰的 Stripe 處理。</p></div>
-<div class="sap-role"><strong>Stripe publishable key</strong><p>回答「App 的 Stripe SDK 使用哪個帳戶與模式」。格式是 <code>pk_test_</code> 或 <code>pk_live_</code>，並不是憑證中的公鑰。</p></div>
-</div>
+| 名稱 | 回答的問題 | 從哪裡取得或建立 | 使用位置 |
+| --- | --- | --- | --- |
+| `Apple Merchant ID` | 哪個商家在收款 | 在 Apple Developer 建立 | 加入 iOS App 的 Apple Pay capability，並關聯付款處理憑證 |
+| 付款處理憑證中的公鑰 | Apple Pay 付款資料要用哪把公鑰加密 | Stripe 的 CSR 帶著公鑰交給 Apple，Apple 核發憑證 | Apple Pay 使用公鑰加密，Stripe 使用自己保管的對應私鑰解密 |
+| Stripe publishable key | App 的 Stripe SDK 使用哪個帳戶與模式 | 由 Stripe 帳戶提供，格式為 `pk_test_` 或 `pk_live_` | App 初始化 Stripe SDK；它不是付款處理憑證中的公鑰 |
 
 <div class="sap-note"><code>Merchant ID + 付款處理憑證</code>建立 Apple Pay 的商家與加密關係；<code>pk_*</code> 和 <code>sk_*</code> 則分別供 App 與後端使用 Stripe API。兩組設定都要對上，Apple Pay 付款才能走完整條鏈路。</div>
 
@@ -126,7 +122,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     stripe["Stripe 準備配對的公鑰與私鑰"] -->|公鑰放進申請書| csr["Stripe 提供 CSR"]
     stripe -->|私鑰留在 Stripe| privateKey["Stripe 保管私鑰"]
@@ -138,7 +134,7 @@ flowchart TB
     classDef appleStyle fill:#eff3fa,stroke:#56729b,color:#243b5a,stroke-width:2px
     class stripe,csr,privateKey,certificate stripeStyle
     class merchant,apple appleStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -150,10 +146,27 @@ flowchart TB
 
 <div class="sap-section">實際取得與提交順序</div>
 
-1. 在 Apple Developer 確認 App 使用的 <code>Apple Merchant ID</code>。
-2. 登入要處理這筆 Apple Pay 交易的 Stripe 帳戶，開啟 [iOS Certificate Settings](https://dashboard.stripe.com/settings/ios_certificates)，選擇 <code>Add new application</code>，依畫面指示下載 Stripe 提供的 <code>CSR</code>。
-3. 回到 Apple Developer，選擇該 Merchant ID，建立 <code>Apple Pay Payment Processing Certificate</code>，提交剛下載的 CSR。
-4. 下載 Apple 核發的憑證，依 Stripe Dashboard 指示上傳回對應的 Stripe 帳戶。
+<div class="sap-diagram sap-csr-sequence">
+
+{% mermaid %}
+sequenceDiagram
+    autonumber
+    actor Operator as 設定人員
+    participant Stripe as Stripe Dashboard
+    participant Apple as Apple Developer
+    Operator->>Apple: 確認 App 使用的 Apple Merchant ID
+    Operator->>Stripe: 開啟 iOS Certificate Settings，選擇 Add new application
+    Stripe-->>Operator: 下載 CSR，公鑰在 CSR，私鑰留在 Stripe
+    Operator->>Apple: 選擇同一個 Merchant ID，建立付款處理憑證
+    Operator->>Apple: 上傳 Stripe 提供的 CSR
+    Apple-->>Operator: 核發並下載 .cer 憑證
+    Operator->>Stripe: 將 .cer 上傳回原本的 Stripe 帳戶
+    Stripe-->>Operator: 憑證列在 iOS certificates
+{% endmermaid %}
+
+</div>
+
+<p class="sap-caption">整段流程有兩個下載點。從 Stripe 下載的是 <code>CSR</code>，從 Apple Developer 下載的才是 Apple 核發的 <code>.cer</code> 憑證。最後將 <code>.cer</code> 上傳回提供 CSR 的 Stripe 帳戶。</p>
 
 
 
@@ -173,14 +186,53 @@ flowchart TB
 
 <p class="sap-lead">本文的 iOS App 整合使用 <code>Apple Pay Payment Processing Certificate</code>。Apple 將它關聯到指定的 <code>Merchant ID</code>，憑證中的公鑰用來加密付款資料。在這條 Stripe 整合中，對應私鑰由 Stripe 保管，下載憑證不會取得那把私鑰。</p>
 
-| 項目 | 負責的事情 |
-| --- | --- |
-| Apple Pay Payment Processing Certificate | 提供 Apple Pay 付款資料加密所需的公鑰 |
-| App 簽章憑證 | 簽署 App，與付款資料的加密用途不同 |
-| Apple Pay Merchant Identity Certificate | Apple Pay on the Web 與 Apple 建立商家驗證連線時使用 |
-| Stripe API keys | App 與後端存取 Stripe API 時使用，詳見第一章的金鑰分工 |
+<div class="sap-note"><strong>先回答檔案來源。</strong><code>Apple Pay Payment Processing Certificate</code> 不是從 Stripe 下載。Stripe 提供的是 <code>CSR</code>；Apple Developer 根據 CSR 核發並提供 <code>.cer</code> 下載，完成後再把 <code>.cer</code> 上傳回 Stripe。</div>
 
-付款處理憑證與 Merchant ID 的關係見 [Apple 設定說明](https://developer.apple.com/help/account/capabilities/configure-apple-pay)；Web 商家驗證憑證的用途見 [Apple Pay on the Web](https://developer.apple.com/help/account/capabilities/configure-apple-pay-on-the-web)。
+<p class="sap-lead"><strong>本文使用：iOS App 搭配 Stripe</strong></p>
+
+<div class="sap-diagram sap-certificate-flow">
+
+{% mermaid %}
+flowchart LR
+    stripeCsr["Stripe 產生金鑰組並提供 CSR"] -->|"上傳 CSR"| applePayment["Apple Developer 核發付款處理憑證"]
+    applePayment -->|"下載 .cer 後上傳"| stripeStore["Stripe 保存憑證並持有對應私鑰"]
+
+    classDef stripeStyle fill:#eeecff,stroke:#635bff,color:#342d80,stroke-width:2px
+    classDef appleStyle fill:#eff3fa,stroke:#56729b,color:#243b5a,stroke-width:2px
+    classDef neutralStyle fill:#f2f4f7,stroke:#758096,color:#344054,stroke-width:2px
+    class stripeCsr,stripeStore stripeStyle
+    class applePayment appleStyle
+{% endmermaid %}
+
+</div>
+
+<p class="sap-lead"><strong>補充概念：直接整合 Apple Pay on the Web</strong></p>
+
+<div class="sap-diagram sap-certificate-flow">
+
+{% mermaid %}
+flowchart LR
+    webCsr["網站後端或維運方產生 CSR 與私鑰"] -->|"上傳 CSR"| appleIdentity["Apple Developer 核發商家身分憑證"]
+    appleIdentity -->|"下載 .cer 並安裝"| webServer["網站後端搭配私鑰向 Apple 驗證商家身分"]
+
+    classDef appleStyle fill:#eff3fa,stroke:#56729b,color:#243b5a,stroke-width:2px
+    classDef neutralStyle fill:#f2f4f7,stroke:#758096,color:#344054,stroke-width:2px
+    class appleIdentity appleStyle
+    class webCsr,webServer neutralStyle
+{% endmermaid %}
+
+</div>
+
+<p class="sap-caption">兩張憑證都由 Apple Developer 核發。差別在於 CSR 與私鑰由誰產生及保管，以及憑證最後交給哪個系統。本文的 iOS App 流程只需要第一張圖；第二張圖是直接整合 Apple Pay on the Web 時使用。</p>
+
+| 憑證 | CSR 與私鑰從哪裡來 | `.cer` 從哪裡下載 | 完成後放哪裡 | 用途與本文關係 |
+| --- | --- | --- | --- | --- |
+| `Apple Pay Payment Processing Certificate` | 本文的 Stripe 整合由 Stripe 產生 CSR 並保管私鑰 | Apple Developer | 上傳回提供 CSR 的 Stripe 帳戶 | 加密與解密 Apple Pay 付款資料；本文實際使用 |
+| `Apple Pay Merchant Identity Certificate` | 直接整合 Web 時，由網站後端或負責商家驗證的一方產生 CSR 並保管私鑰 | Apple Developer | 安裝到請求 Apple Pay payment session 的網站後端 | 驗證 Web 商家身分；iOS App 不需要 |
+
+<p class="sap-lead"><code>App 簽章憑證</code>用來簽署 App，與付款資料加密不同。<code>Stripe API keys</code>供 App 與後端存取 Stripe API，詳見第一章的金鑰分工。這兩者都不是上圖的 Apple Pay 憑證。</p>
+
+
 
 <div class="sap-section">提交 CSR 後，取得什麼檔案</div>
 
@@ -188,7 +240,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     issue["Apple 核發付款處理憑證"] -->|Download| download["下載 .cer 檔案"]
     download -->|上傳憑證| upload["提供 CSR 的 Stripe 帳戶"]
@@ -197,11 +249,11 @@ flowchart TB
     classDef stripeStyle fill:#eeecff,stroke:#635bff,color:#342d80,stroke-width:2px
     class issue,download appleStyle
     class upload stripeStyle
-```
+{% endmermaid %}
 
 </div>
 
-<div class="sap-note"><strong>下載完成與設定完成是兩個階段。</strong>電腦上已有 <code>.cer</code>，只表示已取得 Apple 核發的檔案；Stripe 端仍須完成上傳，才能接上這次憑證設定。</div>
+
 
 <div class="sap-section">完成設定，要核對三個位置</div>
 
@@ -219,7 +271,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     csr["Stripe：下載新的 CSR"] -->|不沿用舊 CSR| certificate["Apple：申請並下載新憑證"]
     certificate --> upload["Stripe：上傳新憑證，保留舊憑證"]
@@ -233,7 +285,7 @@ flowchart TB
     class csr,upload stripeStyle
     class certificate,activate,encrypt appleStyle
     class verify checkStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -253,7 +305,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     app["App：帶入 shopId"] --> api["GetMobileAppSettings"]
     api --> gate{"HK 站且有 shopId？"}
@@ -267,7 +319,7 @@ flowchart TB
     class app,sdk appStyle
     class api,config dataStyle
     class gate,skip neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -297,7 +349,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     shop["商店 shopId"] --> settings["ShopDefault：Stripe 設定"]
     settings --> runtime["取得執行時 AccountType"]
@@ -311,7 +363,7 @@ flowchart TB
     class shop,settings,lookup dataStyle
     class runtime logicStyle
     class exists,empty neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -323,7 +375,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     account["執行時 AccountType"] --> standard{"以 Standard 開頭？"}
     standard -->|是| own["商店 shopId"]
@@ -336,7 +388,7 @@ flowchart TB
     classDef logicStyle fill:#eeecff,stroke:#635bff,color:#342d80,stroke-width:2px
     class account,standard logicStyle
     class own,shared,read,match dataStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -353,7 +405,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     key["取得 PublishableKey"] --> livePrefix{"以 pk_live_ 開頭？"}
     livePrefix -->|是| live["Mode = Live"]
@@ -369,7 +421,7 @@ flowchart TB
     class key,fallback dataStyle
     class livePrefix,testPrefix logicStyle
     class live,test,configured,defaultLive neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -412,7 +464,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     raw["DB 的 AccountType"] --> custom{"以 Custom 開頭？"}
     custom -->|否| original["保留原類型"]
@@ -426,7 +478,7 @@ flowchart TB
     class raw dataStyle
     class custom,ready logicStyle
     class original,keep,convert neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -445,7 +497,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     runtime["執行時 AccountType"] --> publicSetting["ShopSecret：公開金鑰"]
     runtime --> secretSetting["AppSetting：後端金鑰"]
@@ -458,7 +510,7 @@ flowchart TB
     class runtime logicStyle
     class publicSetting,secretSetting dataStyle
     class app,pmw neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -482,7 +534,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     selected["選到 Standard 或 StandardUAT"] --> read["讀取對應的新 AppSetting"]
     read --> empty{"值為 null 或空字串？"}
@@ -495,7 +547,7 @@ flowchart TB
     class selected,read dataStyle
     class empty logicStyle
     class useNew,useOld neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -549,7 +601,7 @@ flowchart TB
 
 <div class="sap-diagram sap-key-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     manual["後台按立即啟用"] --> validate["驗證目標設定版本"]
     timer["排程取出已到期計畫"] --> validate
@@ -564,7 +616,7 @@ flowchart TB
     class manual,timer dataStyle
     class validate,ready,activate logicStyle
     class retain,record neutralStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -599,7 +651,7 @@ flowchart TB
 
 <div class="sap-diagram sap-payment-sequence">
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
     participant Web as 結帳頁
     participant App as iOS App
@@ -612,7 +664,7 @@ sequenceDiagram
     else status 非 SUCCESS
         Web->>Web: 處理狀態並結束這次回呼
     end
-```
+{% endmermaid %}
 
 </div>
 
@@ -630,7 +682,7 @@ sequenceDiagram
 
 <div class="sap-diagram sap-payment-sequence">
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
     participant Back as mweb 後端
     participant PMW as PMW
@@ -645,7 +697,7 @@ sequenceDiagram
         Stripe-->>PMW: API 錯誤
         PMW-->>Back: Failed 與錯誤訊息
     end
-```
+{% endmermaid %}
 
 </div>
 
@@ -669,7 +721,7 @@ sequenceDiagram
 
 <div class="sap-diagram sap-payment-sequence">
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
     participant Back as mweb 後端
     participant Web as 結帳頁
@@ -680,7 +732,7 @@ sequenceDiagram
         Web->>App: jsi.setStripeClientSecret
         Note over App: 原生端接手付款畫面處理
     end
-```
+{% endmermaid %}
 
 </div>
 
