@@ -53,14 +53,14 @@ comments:
 
 ### 商品如何變成購物車快照？
 
-```mermaid
+{% mermaid %}
 flowchart LR
   A["ShoppingCart 商品"] --> B["Cart Domain 計算"]
   B --> C["CartEntity 快照"]
   D["CartUniqueKey 沿用或新建"] --> C
   C --> E["CartCache Redis"]
   C --> F["Shopping 回傳給呼叫方"]
-```
+{% endmermaid %}
 
 一般進車流程會依會員，或免登入情境的 `UnloginId`，從 `ShoppingCart` table 取商品，再計算出 `CartEntity`。同一位會員再次進車，可能取得另一個 key。`CartEntity` 除了商品與數量，也包含勾選狀態、不可購買商品、價格、促銷與優惠券計算結果，以及金流、物流選擇。它會隨操作重新計算與更新。
 
@@ -85,7 +85,7 @@ flowchart LR
 
 ### 一個流程 key，分別落在哪裡？
 
-```mermaid
+{% mermaid %}
 flowchart LR
   A["CartUniqueKey"] -->|"讀取"| B["CartEntity"]
   B -->|"建立"| C["CheckoutEntity"]
@@ -93,7 +93,7 @@ flowchart LR
   E -->|"儲存索引"| C
   E -->|"儲存索引"| F["PayProcessContext"]
   E -->|"放入 k"| G["MWeb 付款 URL"]
-```
+{% endmermaid %}
 
 `CheckoutEntity` 繼承 `CartEntity`，再加入 `CheckoutUniqueKey`、信用卡顯示資訊等結帳欄位。WebStore 的 `PayProcessContext` 則供 MWeb 付款頁與後續付款處理使用。`CheckoutUniqueKey` 不是從 `CartUniqueKey` 複製或轉換而來；WebStore 會為這次流程另外產生 GUID，Cart Domain 再採用回傳的值。
 
@@ -144,7 +144,7 @@ flowchart LR
 
 ### 產生與快取的分支
 
-```mermaid
+{% mermaid %}
 flowchart TD
   A["CartCreateProcessor"] --> B{"context.CartUniqueKey 有值？"}
   B -->|"有"| C["沿用既有 key"]
@@ -154,7 +154,7 @@ flowchart TD
   E --> F{"購物車內容"}
   F -->|"正常商品"| G["CacheCartDataProcessor 儲存"]
   F -->|"空車或全售完"| H["可能提早中斷 Processor"]
-```
+{% endmermaid %}
 
 ### 程式呼叫的先後
 
@@ -179,7 +179,7 @@ flowchart TD
 
 ### 跨系統呼叫時序
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
   participant S as Shopping
   participant C as Cart Domain
@@ -192,7 +192,7 @@ sequenceDiagram
   W-->>C: 回傳付款 URL
   C->>C: 解析 k，儲存 CheckoutEntity
   C-->>S: 回傳 UniqueKey 與 URL
-```
+{% endmermaid %}
 
 | 圖中階段 | 對應程式與資料 |
 | --- | --- |
@@ -216,7 +216,7 @@ Cart Domain 接收並採用這把 key；現行流程真正產生它的是 WebSto
 
 ### PayLite 做完哪些事？
 
-```mermaid
+{% mermaid %}
 flowchart TD
   A["Cart Domain 傳入 ShoppingCartClientEntity"] --> B["PayLite 檢查登入、次數、購物車與贈品條件"]
   B -->|"檢查不通過"| X["回傳對應 API 結果"]
@@ -226,7 +226,7 @@ flowchart TD
   E --> F{"能立即結帳？"}
   F -->|"可以"| G["回傳 /V2/Pay?k=..."]
   F -->|"需要排隊"| H["回傳排隊頁 URL"]
-```
+{% endmermaid %}
 
 | 檢查與產物 | 補充 |
 | --- | --- |
@@ -268,7 +268,7 @@ PayLite 呼叫 `IUserDataHelper.Save(PayProcessContextEntity.CacheTypeName, payP
 
 ### 實際寫到哪個 provider？
 
-```mermaid
+{% mermaid %}
 flowchart TD
   A["IUserDataHelper.Save"] --> B{"EnableRedis？"}
   B -->|"否"| C["檔案實作"]
@@ -276,7 +276,7 @@ flowchart TD
   D -->|"否"| E["Redis Data"]
   D -->|"是"| F["按尾字元分流 Data 或 Data2"]
   F --> G["Data2 讀取失敗則回查 Data"]
-```
+{% endmermaid %}
 
 WebAPI Prod 的 `PayProcess.UserData.EnableRedis` 設定為 `true`。檔案實作的路徑是：
 
@@ -308,7 +308,7 @@ WebAPI Prod 的 `PayProcess.UserData.EnableRedis` 設定為 `true`。檔案實�
 
 ### 建立、操作、付款、成單
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
   participant C as Cart Domain
   participant W as WebStore
@@ -322,7 +322,7 @@ sequenceDiagram
   W-->>M: 提供 PayProcessContext
   C->>C: 成單前讀取並檢核 CheckoutEntity
   C->>W: CompleteForNewCartV2 傳入轉換後資料
-```
+{% endmermaid %}
 
 更換付款方式時，Cart Domain 以 `CheckoutUniqueKey` 找 `CheckoutEntity`，更新 `SelectedCheckoutPayTypeGroup`；不能推定每次修改都同步寫入 WebStore 暫存的 context。MWeb 以 URL 的 `k` 載入自己的 `PayProcessContext`，不直接讀 Cart 的 `CheckoutEntity`。成立訂單時，Cart 再讀取、檢核 `CheckoutEntity`，轉成 WebStore 接受的 `PayProcessContext` 格式送往 `CompleteForNewCartV2`，所以傳入的資料不只是 PayLite 最初暫存的版本。
 
