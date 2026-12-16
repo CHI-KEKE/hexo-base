@@ -1,6 +1,7 @@
 ---
 title: 2C2P-Refund
 date: 2026-07-02 18:19:00
+permalink: 2026/07/02/DeepType-Payment-2C2P-Refund/
 categories: Payment
 top_img: https://raw.githubusercontent.com/CHI-KEKE/Payment/refs/heads/master/pics/2c2p/2C2P.png
 cover : https://raw.githubusercontent.com/CHI-KEKE/Payment/refs/heads/master/pics/2c2p/2C2P.png
@@ -9,7 +10,7 @@ toc_number:
 comments :
 ---
 
-{% tabs 2C2P-Refund%}
+{% tabs refund-2c2p %}
 
 <!-- tab 問題總覽-->
 
@@ -185,11 +186,47 @@ comments :
 .flow-table-wrap td { padding: 9px 12px; border-top: 1px solid #e3ddc9; vertical-align: top; color: #2b2b2b; }
 .flow-table-wrap tr:nth-child(even) td { background: #f7f5ec; }
 .flow-table-wrap td code, .flow-table-wrap th code { background: #eef0eb; padding: 1px 6px; border-radius: 3px; color: #a3441e; font-size: 0.85em; }
+
+/* 總覽用分岔圖，以及跨排程重試路徑 */
+.incident-map { margin: 22px 0 30px; padding: 22px; background: #fbfaf6; border: 1px solid #c9c3ae; border-radius: 4px; color: #2b2b2b; }
+.incident-map .map-source { width: max-content; max-width: 100%; margin: 0 auto; padding: 10px 20px; background: #2f4f4f; color: #fff; border-radius: 3px; text-align: center; font-weight: 700; }
+.incident-map .map-stem { width: 2px; height: 24px; background: #3d6b66; margin: 0 auto; }
+.incident-map .map-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; border-top: 2px solid #3d6b66; padding-top: 20px; }
+.incident-map .map-branch { padding: 16px; border: 1px solid #d8d3c2; border-top: 4px solid #b8860b; background: #fff; line-height: 1.7; }
+.incident-map .map-branch.danger { border-top-color: #a3441e; }
+.incident-map .map-branch strong { display: block; color: #2f4f4f; margin-bottom: 8px; }
+.incident-map .map-arrow { color: #8a8272; font-weight: 700; margin: 5px 0; }
+.incident-map .map-result { color: #7a2e1f; font-weight: 700; }
+.retry-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0; }
+.retry-map .retry-path { padding: 16px; background: #fbfaf6; border: 1px solid #c9c3ae; border-top: 4px solid #3d6b66; color: #2b2b2b; line-height: 1.8; }
+.retry-map .retry-path.warn { border-top-color: #b8860b; }
+.retry-map .retry-path strong { display: block; color: #2f4f4f; }
+.retry-map .retry-step { display: block; padding: 7px 0; border-bottom: 1px dashed #d8d3c2; }
+.retry-map .retry-step:last-child { border-bottom: none; }
+.retry-map .retry-step::before { content: '↓'; color: #a3441e; margin-right: 8px; }
+.retry-map .retry-step:first-of-type::before { content: '●'; }
+.plan-intro { margin: 16px 0 22px; padding: 14px 18px; border-left: 4px solid #3d6b66; background: #f2efe4; color: #2f4f4f; line-height: 1.7; }
+.plan-diagram { margin: 22px 0 30px; }
+.plan-card .plan-body { line-height: 1.9; }
+.flow-table-wrap { display: inline-block; max-width: 100%; overflow-x: auto; }
+.flow-table-wrap table { width: auto; max-width: 100%; }
+@media (max-width: 700px) { .incident-map .map-branches, .retry-map { grid-template-columns: 1fr; } .flow-banner { align-items: flex-start; } }
 </style>
 
-2C2P 的退款流程遇到兩種會「卡住」的狀況：一種是**商家錢包餘額不夠**，系統只會無限空轉、不會停下來也不會通知任何人；另一種是**資料庫查詢逾時**，導致整批退款請求直接失敗中止，需要人力介入才能恢復。下面用「病歷表」的方式，把兩筆真實訂單的發病經過整理出來。
+2C2P 的退款流程遇到兩種會「卡住」的狀況：一種是**商家錢包餘額不夠**，Finish Task 重試時可能反覆送出退款，沒有重試則停在原狀態，也不會主動通知；另一種是**資料庫查詢逾時**，導致整批退款請求直接失敗中止，需要人力介入才能恢復。各自的病程與時間軸放在後面兩張病歷。
 
-<div class="medchart-wrap">
+<div class="incident-map" role="img" aria-label="退款流程分成兩個事故分支：商戶餘額不足讓退款保持 Processing；資料庫查詢逾時讓 Finish Task 中止、退款單停在原狀態。">
+<div class="map-source">2C2P 退款流程遇到兩個卡點</div>
+<div class="map-stem"></div>
+<div class="map-branches">
+<div class="map-branch"><strong>① 商戶餘額不足</strong>退款查詢成功，送出退款時收到 46。<div class="map-arrow">↓</div><div class="map-result">維持 Processing，等待後續處理</div></div>
+<div class="map-branch danger"><strong>② 資料庫查詢逾時</strong>Finish Task 在讀取付款資料時就失敗。<div class="map-arrow">↓</div><div class="map-result">整批尚未處理，狀態停在原處</div></div>
+</div>
+</div>
+
+<!-- endtab -->
+
+<!-- tab 病歷一：餘額不足-->
 
 <div class="medchart">
   <div class="medchart-top">
@@ -218,8 +255,8 @@ comments :
       <ol>
         <li>RefundQuery 回應 <code>00,Success</code> 且 <code>status=S</code>（已 Settled），判定「可退款」</li>
         <li>呼叫 Refund，2C2P 回應 <code>46 餘額不足</code></li>
-        <li>狀態寫回 <code>RefundRequestProcessing</code>，永遠不會進入重試上限判斷</li>
-        <li>每一輪排程都重新呼叫一次 RefundQuery + Refund，持續打向 2C2P，直到商戶餘額被人工補足</li>
+        <li>狀態寫回 <code>RefundRequestProcessing</code>，不會進入原本只檢查 Fail 的重試上限判斷</li>
+        <li>每次 Finish Task 被重試或人工 redo，才會重新呼叫 RefundQuery + Refund；若沒有重新觸發，退款單會停在 Processing</li>
         <li>下一輪 RefundQuery 顯示已退款成功，工程師手動 redo 後狀態才轉 Finish 並回壓大表</li>
       </ol>
     </div>
@@ -227,6 +264,60 @@ comments :
 
   <div class="medchart-stamp">診斷 DX：46 追加主動通知商戶餘額不足的機制</div>
 </div>
+
+
+## 案例一時間軸：TG240229L00048（餘額不足）
+
+<div class="case-timeline">
+
+<div class="tl-event">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-step">STEP 6</span><span class="tl-title">IsRefund 內 RefundQuery</span></div>
+    <div class="tl-desc">回應 <code>00,Success</code>，<code>status=S</code>，判定可退款 <strong>True</strong></div>
+  </div>
+</div>
+
+<div class="tl-event warn">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-step">STEP 7</span><span class="tl-title">呼叫 Refund</span></div>
+    <div class="tl-desc">2C2P 回應 <code>46,Insufficient funds</code>，映射為 <code>RefundPending</code></div>
+  </div>
+</div>
+
+<div class="tl-event warn">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-step">STEP 9</span><span class="tl-title">狀態回壓</span></div>
+    <div class="tl-desc"><code>GetRefundRequestStatus</code> 將 <code>RefundPending</code> 對應為 <code>RefundRequestProcessing</code></div>
+  </div>
+</div>
+
+<div class="tl-event danger">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-step">STEP 10</span><span class="tl-title">重試上限不生效</span></div>
+    <div class="tl-desc"><code>originalStatus</code> 是 <code>Processing</code> 而非 <code>Fail</code>，無次數/天數上限</div>
+  </div>
+</div>
+
+<div class="tl-event danger">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">Finish Task 重新觸發</span></div>
+    <div class="tl-desc"><code>IsContinue</code> 判斷為 <code>true</code>，不跳過，重打一次 RefundQuery + Refund，每次重新觸發都會再試一次</div>
+  </div>
+</div>
+
+<div class="tl-event done">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">商戶餘額補足</span></div>
+    <div class="tl-desc">Refund 成功，狀態轉 <code>Finish</code>，工程師手動 redo 加速回壓大表</div>
+  </div>
+</div>
+
+</div>
+
+
+<!-- endtab -->
+
+<!-- tab 病歷二：查詢逾時-->
 
 <div class="medchart">
   <div class="medchart-top">
@@ -267,10 +358,57 @@ comments :
   <div class="medchart-stamp">診斷 DX：查詢無 Retry 保護，且未核對 Status/RefundList</div>
 </div>
 
+
+## 案例二鏈路對照：TG240510P00022 / TG240205L00095（DB Timeout）
+
+<div class="case-timeline">
+
+<div class="tl-event">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-step">STEP 1-2</span><span class="tl-title">NMQ Job 觸發</span></div>
+    <div class="tl-desc">解析 taskData，查詢 <code>SalesOrderThirdPartyPayment</code></div>
+  </div>
 </div>
 
-<!-- endtab -->
+<div class="tl-event danger">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">SQL Timeout</span></div>
+    <div class="tl-desc"><code>EntityCommandExecutionException</code> 未被攔截，Task 直接失敗</div>
+  </div>
+</div>
 
+<div class="tl-event danger">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">卡住</span></div>
+    <div class="tl-desc">退款單停留在 <code>Processing</code>/<code>Grouping</code>，<strong>近 2 年未更新</strong>，無監控告警</div>
+  </div>
+</div>
+
+<div class="tl-event">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">人工查詢 129378</span></div>
+    <div class="tl-desc"><code>status=V</code> 作廢，<code>respDesc=No refund records</code>，本來就無需退款</div>
+  </div>
+</div>
+
+<div class="tl-event">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">人工查詢 122952</span></div>
+    <div class="tl-desc"><code>status=S</code> 且 <code>refundList</code> 已有對應退款紀錄，早已退款完成只是未同步</div>
+  </div>
+</div>
+
+<div class="tl-event done">
+  <div class="tl-card">
+    <div class="tl-head"><span class="tl-title">結論</span></div>
+    <div class="tl-desc">即使 DB 不 Timeout，現有邏輯仍無法自動辨識這兩種情境</div>
+  </div>
+</div>
+
+</div>
+
+
+<!-- endtab -->
 
 <!-- tab 完整鏈路解析-->
 
@@ -284,37 +422,31 @@ comments :
   </div>
 </div>
 
-```mermaid
+{% mermaid %}
 flowchart TD
     A["解析 taskData\n取得 TradesOrderGroupId / RefundRequestIds / PayType"] --> B["查詢 SalesOrderThirdPartyPayment\n⚠ 無 retry / timeout / try-catch"]
     B -->|"SQL Timeout\n⚠ 案例二"| B1["EntityCommandExecutionException\n直接拋出，Task 整個失敗\n批次內所有 RefundRequestId 都未被處理"]
     B -->|查詢成功| C["CanGroupingRefund()？\nTwoCTwoP → false"]
     C -->|false| D["RefundByRequestId\nforeach RefundRequestId"]
-
     D --> E{"IsContinue(status)？\n狀態是否為\nProcessing/Grouping"}
     E -->|"否（Finish/Fail等）"| E1["continue\n跳過此筆，處理下一筆"]
     E -->|"是"| F{"IsQueryRefund(refundRequest)？\nTwoCTwoP 未覆寫\n恆為 false"}
-
     F -->|"true\n（其他金流可能用到）"| G1["直接呼叫 RefundQuery\n只查詢、不送出退款"]
     F -->|"false（2C2P 走此路）"| G2["進入 IsRefund()\n見圖二"]
-
     G1 --> H["refund = RefundQuery 結果"]
     G2 --> H
-
     H --> I["ChangeRefundRequestStatus\nTwoCTwoP 未覆寫，原樣不變"]
     I --> J["UpdateRefundRequest\n見圖三"]
-
     style B1 fill:#a3441e,color:#fff
     style F fill:#3d6b66,color:#fff
     style E fill:#3d6b66,color:#fff
-```
-
+{% endmermaid %}
 <div class="flow-table-wrap">
 
 | 節點 | 位置 | 說明 |
 |:---|:---|:---|
 | 查詢 SalesOrderThirdPartyPayment | `DoRefundRequestFinish`（Line 197-198） | 單次 EF 查詢、**沒有 retry / timeout 保護機制、沒有 try-catch**。SQL Server 忙碌時（案例二）直接丟出例外，整個 Task 失敗，此時**連任何一筆 RefundRequest 都還沒被讀取或處理**。 |
-| IsContinue | `IsContinue`（Line 527-530） | 只要目前狀態非 `RefundRequestProcessing` / `RefundRequestGrouping` 就跳過；反過來說，只要狀態還是 Processing，**每一輪排程都會無條件重新進入處理**。 |
+| IsContinue | `IsContinue`（Line 527-530） | 只要目前狀態非 `RefundRequestProcessing` / `RefundRequestGrouping` 就跳過；反過來說，只要狀態還是 Processing，**Finish Task 被重新觸發時就會再次進入處理**。 |
 | IsQueryRefund | `RefundByRequestId`（Line 354） | 2C2P 沒有覆寫此方法，沿用 `AbstractPayChannelService` 預設值 `false`，因此永遠會走到 `IsRefund()` 分支，而不是「只查詢不動作」的分支。 |
 
 </div>
@@ -329,24 +461,18 @@ flowchart TD
 
 `IsRefund()` 每次被呼叫都會**先重新打一次 RefundQuery**，再依回應內容決定要不要真正呼叫 `Refund()`：
 
-```mermaid
+{% mermaid %}
 flowchart TD
     A["IsRefund 被呼叫"] --> B["先呼叫 RefundQuery\n（每次都重打，即使已是第 N 次 redo）"]
     B --> C{"RefundQueryResult\nReturnCode == Success？"}
-
     C -->|"否\n（查詢動作本身失敗）"| C1["refund.ReturnCode = RefundFailed\nIsRefund 回傳 false\n⚠ 不呼叫 Refund()"]
-
-    C -->|"是"| D{"ExtendInfo.status\n== \"S\"（已 Settled）？"}
-
+    C -->|"是"| D{"ExtendInfo.status\n== S（已 Settled）？"}
     D -->|"否\n可能是尚未結算 / V 作廢\n⚠ 未核對 refundList"| D1["refund.ReturnCode = RefundPending\nIsRefund 回傳 false\n⚠ 不呼叫 Refund()"]
-
     D -->|"是"| D2["IsRefund 回傳 true\n→ 外層真正呼叫 Refund()\n見圖三"]
-
     style C1 fill:#a3441e,color:#fff
     style D1 fill:#b8860b,color:#fff
     style D2 fill:#4f7942,color:#fff
-```
-
+{% endmermaid %}
 <div class="flow-note">
 💡 圖二有三條出路，只有「狀態為已結算（status=="S"）」這一條會真正呼叫 <code>Refund()</code> 送出退款請求；另外「RefundQuery 查詢本身就失敗」與「狀態不是已結算」這兩條路徑，<code>refund</code> 都只是本地端自己組出來的「假回應」，2C2P 完全沒有收到任何退款動作。
 </div>
@@ -372,39 +498,31 @@ flowchart TD
   </div>
 </div>
 
-```mermaid
+{% mermaid %}
 flowchart TD
     A["Refund() 呼叫 PaymentMiddleware\nTwoCTwoPPlugin.Refund()"] --> B{"2C2P RespCode"}
-
     B -->|"00 Success"| B1["ReturnCodes.Success"]
     B -->|"12 Transaction in progress"| B2["ReturnCodes.RefundFailed"]
     B -->|"44 逾期"| B3["ReturnCodes.RefundPeriodExceeded"]
     B -->|"46 餘額不足"| B4["ReturnCodes.RefundPending\n⚠ 案例一根因"]
     B -->|"其他"| B5["ReturnCodes.RefundFailed"]
-
     B1 --> C["GetRefundRequestStatus"]
     B2 --> C
     B3 --> C
     B4 --> C
     B5 --> C
-
     C -->|"Success"| D1["RefundRequestEnum.Finish\n回壓大表 RefundFinish"]
-    C -->|"RefundPeriodExceeded\n或 RefundPending"| D2["RefundRequestEnum.\nRefundRequestProcessing\n⚠ 等下一輪重新進圖一"]
+    C -->|"RefundPeriodExceeded\n或 RefundPending"| D2["RefundRequestEnum.\nRefundRequestProcessing\nFinish Task 再觸發才繼續"]
     C -->|"其他（含 12 / 其他碼）"| D3["RefundRequestEnum.\nRefundRequestFail"]
-
     D3 --> E{"HandleRetryForRefundFailure\n付款類型是否在白名單？\n(Razer 系列 / KPay)"}
     E -->|"是，且 3 天內\n且訊息含可重試碼"| E1["改回 RefundRequestProcessing\n重試"]
     E -->|"否（含 2C2P）\n或已逾 3 天"| E2["維持 RefundRequestFail\n結案（無成功退款）"]
-
     D2 -.->|"⚠ 不會被 HandleRetryForRefundFailure 攔截\n因為 originalStatus 不是 Fail"| D2
-
     style B4 fill:#b8860b,color:#fff
     style D2 fill:#b8860b,color:#fff
     style D1 fill:#4f7942,color:#fff
     style E2 fill:#a3441e,color:#fff
-```
-
-
+{% endmermaid %}
 <div class="flow-table-wrap">
 
 | 分派點 | 位置 | 說明 |
@@ -412,7 +530,7 @@ flowchart TD
 | RespCode → ReturnCodes | `TwoCTwoPPlugin.Refund()`（Line 313-320） | 2C2P 的 46（餘額不足）被映射為 `RefundPending`，**與 44（逾期）走同一條路徑**，但語意完全不同：44 是「真的不能退了」，46 卻是「可能等等就能退」。 |
 | GetRefundRequestStatus | Line 504-518 | `Success → Finish`；`RefundPeriodExceeded / RefundPending → RefundRequestProcessing`；其餘 `→ RefundRequestFail`。**RefundPending 走的是 Processing 分支，不會進到 Fail 分支。** |
 | HandleRetryForRefundFailure | Line 950-997 | 此重試上限機制（3 天內 + 白名單錯誤碼）**只在 originalStatus 已經是 Fail 時才會被檢查**，且白名單**只涵蓋 Razer 系列與 KPay**。由於 2C2P 的 46 在上一步已經走 Processing 分支，**永遠不會進入這個判斷式**——這是結構性的、而非單純「忘記把 2C2P 加進白名單」。 |
-| 狀態回到 Processing 之後 | — | 狀態回到 Processing 後，下一輪排程會重新從圖一的 `IsContinue` 開始，再次進入圖二重打 RefundQuery，滿足 status=="S" 甚至會再打一次真正的 Refund——這就是案例一「無限重試」的完整迴圈。 |
+| 狀態回到 Processing 之後 | — | 狀態回到 Processing 後，Finish Task 若被重新觸發，會從圖一的 `IsContinue` 繼續，再次進入圖二重打 RefundQuery，滿足 status=="S" 甚至會再打一次真正的 Refund——這是案例一在 Finish Task 重複觸發時持續嘗試的路徑。 |
 
 </div>
 
@@ -481,13 +599,12 @@ var returnCode = apiResponse.RespCode switch
 
 退款流程實際上分成兩個獨立排程階段：
 
-```mermaid
+{% mermaid %}
 sequenceDiagram
     participant G as Grouping Job<br/>PaymentMiddleWareRefundRequestGroupingProcess
     participant DB as RefundRequest 資料表
     participant F as Finish Job<br/>TwoCTwoPRefundRequestFinish
     participant P as 2C2P / PaymentMiddleware
-
     G->>DB: 撈取待處理 RefundRequest<br/>(csp_GetThirdPartyPaymentRefundData)
     G->>DB: 依 TradesOrderGroupId 分組
     G->>DB: 押狀態為 RefundRequestGrouping（卡位，避免重複撈取）
@@ -495,8 +612,7 @@ sequenceDiagram
     F->>P: RefundQuery / Refund
     P-->>F: ReturnCode（Success / Pending / Fail）
     F->>DB: UpdateRefundRequest 回壓狀態<br/>Finish / Processing / Fail
-```
-
+{% endmermaid %}
 <div class="stage-grid">
 
 <div class="stage-card">
@@ -528,112 +644,33 @@ sequenceDiagram
 </div>
 
 <div class="flow-note danger">
-⚠ 若 Finish Job 中途失敗或結果是 Pending，狀態不會回到「待處理」，而是停在 <code>Grouping</code> 或 <code>Processing</code>。因為 <code>IsContinue</code> 只會跳過「非 Processing/Grouping」的狀態，所以下一輪 **Grouping 排程不會重新撈到它**（已經是 Grouping/Processing，不符合 SP 篩選的「待處理」條件），但下一輪 **Finish Job 若被重新觸發**（正常排程週期或人工 redo NMQ 訊息）會再次進來處理——這正是案例一「無限重試」實際發生的路徑：卡在 Processing 的單子要靠 Finish Job 本身被重複排程 / redo 才會反覆嘗試，而不是靠 Grouping Job。
+<div class="retry-map" role="img" aria-label="Grouping 只撈待處理退款單；已在 Grouping 或 Processing 的退款單不會由 Grouping 再次建立 Finish Task。既有 Finish Task 若被 NMQ 重試或人工 redo，IsContinue 才允許它繼續處理。">
+<div class="retry-path"><strong>Grouping 排程：不會再撈到</strong><span class="retry-step">只選待處理退款單</span><span class="retry-step">這筆已是 Grouping 或 Processing</span><span class="retry-step">不會因此重建 Finish Task</span></div>
+<div class="retry-path warn"><strong>Finish Task：重新觸發才會再處理</strong><span class="retry-step">NMQ 重試或人工 redo 既有 Task</span><span class="retry-step">IsContinue 允許 Grouping / Processing</span><span class="retry-step">再次進入 RefundQuery，必要時呼叫 Refund</span></div>
+</div>
+<p>餘額不足回傳 <code>RefundPending</code> 後，狀態維持 <code>Processing</code>。這只表示再次執行 Finish Task 時不會被跳過</p>
 </div>
 
 <!-- endtab -->
 
-<!-- tab 案例時間軸-->
 
-## 案例一時間軸：TG240229L00048（餘額不足）
 
-<div class="case-timeline">
+<!-- tab 方案一：退款結果核對-->
 
-<div class="tl-event">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-step">STEP 6</span><span class="tl-title">IsRefund 內 RefundQuery</span></div>
-    <div class="tl-desc">回應 <code>00,Success</code>，<code>status=S</code>，判定可退款 <strong>True</strong></div>
-  </div>
+<div class="plan-intro">先確認 2C2P 是否已經退款或作廢，再決定是否送出新的 Refund。</div>
+
+<div class="plan-diagram">
+{% mermaid %}
+flowchart TD
+    Q["RefundQuery 結果"] --> V{"status = V？"}
+    V -->|是| VOID["作廢：記錄原因，結案"]
+    V -->|否| L{"refundList 有對應退款且金額相符？"}
+    L -->|是| DONE["回寫交易資料，轉 Finish"]
+    L -->|否| S{"status = S？"}
+    S -->|是| REFUND["送出 Refund；46 依重試策略處理"]
+    S -->|否| WAIT["等待或人工確認"]
+{% endmermaid %}
 </div>
-
-<div class="tl-event warn">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-step">STEP 7</span><span class="tl-title">呼叫 Refund</span></div>
-    <div class="tl-desc">2C2P 回應 <code>46,Insufficient funds</code>，映射為 <code>RefundPending</code></div>
-  </div>
-</div>
-
-<div class="tl-event warn">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-step">STEP 9</span><span class="tl-title">狀態回壓</span></div>
-    <div class="tl-desc"><code>GetRefundRequestStatus</code> 將 <code>RefundPending</code> 對應為 <code>RefundRequestProcessing</code></div>
-  </div>
-</div>
-
-<div class="tl-event danger">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-step">STEP 10</span><span class="tl-title">重試上限不生效</span></div>
-    <div class="tl-desc"><code>originalStatus</code> 是 <code>Processing</code> 而非 <code>Fail</code>，無次數/天數上限</div>
-  </div>
-</div>
-
-<div class="tl-event danger">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">下一輪排程</span></div>
-    <div class="tl-desc"><code>IsContinue</code> 判斷為 <code>true</code>，不跳過，重打一次 RefundQuery + Refund，如此反覆</div>
-  </div>
-</div>
-
-<div class="tl-event done">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">商戶餘額補足</span></div>
-    <div class="tl-desc">Refund 成功，狀態轉 <code>Finish</code>，工程師手動 redo 加速回壓大表</div>
-  </div>
-</div>
-
-</div>
-
-## 案例二鏈路對照：TG240510P00022 / TG240205L00095（DB Timeout）
-
-<div class="case-timeline">
-
-<div class="tl-event">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-step">STEP 1-2</span><span class="tl-title">NMQ Job 觸發</span></div>
-    <div class="tl-desc">解析 taskData，查詢 <code>SalesOrderThirdPartyPayment</code></div>
-  </div>
-</div>
-
-<div class="tl-event danger">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">SQL Timeout</span></div>
-    <div class="tl-desc"><code>EntityCommandExecutionException</code> 未被攔截，Task 直接失敗</div>
-  </div>
-</div>
-
-<div class="tl-event danger">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">卡住</span></div>
-    <div class="tl-desc">退款單停留在 <code>Processing</code>/<code>Grouping</code>，<strong>近 2 年未更新</strong>，無監控告警</div>
-  </div>
-</div>
-
-<div class="tl-event">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">人工查詢 129378</span></div>
-    <div class="tl-desc"><code>status=V</code> 作廢，<code>respDesc=No refund records</code>，本來就無需退款</div>
-  </div>
-</div>
-
-<div class="tl-event">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">人工查詢 122952</span></div>
-    <div class="tl-desc"><code>status=S</code> 且 <code>refundList</code> 已有對應退款紀錄，早已退款完成只是未同步</div>
-  </div>
-</div>
-
-<div class="tl-event done">
-  <div class="tl-card">
-    <div class="tl-head"><span class="tl-title">結論</span></div>
-    <div class="tl-desc">即使 DB 不 Timeout，現有邏輯仍無法自動辨識這兩種情境</div>
-  </div>
-</div>
-
-</div>
-
-<!-- endtab -->
-
-<!-- tab 改善設計方案-->
 
 
 <div class="plan-card">
@@ -652,7 +689,7 @@ sequenceDiagram
 |:---|:---|:---|
 | 已作廢（Void） | `status == "V"` | 視為「原交易未成立，無需退款」，直接標記完成並記錄原因，不再進入 Pending 迴圈 |
 | 已退款但未同步 | `refundList` 中已存在對應 `tradesOrderSlaveCode` 且金額相符的紀錄 | 直接依 `refundList` 明細回寫 `RefundRequest_TransactionId` 並轉 Finish，不需要再呼叫一次 Refund |
-| 真正 Pending（如餘額不足） | `status == "S"` 但 Refund 呼叫回應 46 等可重試錯誤碼，且 `refundList` 查無對應紀錄 | 依策略一的重試上限機制處理，超過上限即轉人工並告警 |
+| 真正 Pending（如餘額不足） | `status == "S"` 但 Refund 呼叫回應 46 等可重試錯誤碼，且 `refundList` 查無對應紀錄 | 依另行設計的重試上限機制處理，超過上限即轉人工並告警 |
 
 </div>
 
@@ -683,6 +720,27 @@ if (alreadyRefunded)
 </div>
 
   </div>
+</div>
+
+<!-- endtab -->
+
+<!-- tab 方案二：查詢重試與隔離-->
+
+<div class="plan-intro">先處理查詢逾時；仍失敗時隔離異常退款單，讓同批其他單繼續。</div>
+
+<div class="plan-diagram">
+{% mermaid %}
+flowchart TD
+    A["讀取付款資料"] --> B{"查詢成功？"}
+    B -->|是| C["逐筆處理退款單"]
+    B -->|否| D["有限次重試並記錄"]
+    D --> E{"重試後成功？"}
+    E -->|是| C
+    E -->|否| F["告警，保留可追蹤狀態"]
+    C --> G{"單筆處理成功？"}
+    G -->|是| H["繼續下一筆"]
+    G -->|否| I["記錄並告警，再處理下一筆"]
+{% endmermaid %}
 </div>
 
 <div class="plan-card">
@@ -722,6 +780,24 @@ catch (Exception ex)
   </div>
 </div>
 
+<!-- endtab -->
+
+<!-- tab 方案三：監控與通知-->
+
+<div class="plan-intro">系統主動找出停滯退款單；餘額不足時直接通知能處理的商戶。</div>
+
+<div class="plan-diagram">
+{% mermaid %}
+flowchart TD
+    A["每日掃描停滯中的退款單"] --> B["依 PayType 與停留時間彙整"]
+    B --> C{"異常原因"}
+    C -->|餘額不足達上限| D["通知商戶補足餘額"]
+    C -->|查詢連續失敗| E["通知維運處理"]
+    D --> F["客服收到已通知摘要"]
+    E --> G["附 TGCode 與 Correlation ID 追查"]
+{% endmermaid %}
+</div>
+
 <div class="plan-card">
   <div class="plan-head">
     <div class="plan-num">3</div>
@@ -734,7 +810,7 @@ catch (Exception ex)
 
 - 建立每日排程掃描 `RefundRequest_StatusDef IN ('RefundRequestProcessing','RefundRequestGrouping')` 且 `RefundRequest_StatusUpdatedDateTime` 超過 N 天的異常清單，推播 Slack/Teams 並附上 Correlation ID、TGCode 方便直接查 Loki
 - 在 Grafana / Loki 建立 Dashboard，依 PayType 統計 `RefundRequestProcessing` 停留時間分布，及早發現異常堆積，而非等客訴或人工巡檢
-- DB 查詢連續失敗（策略三 retry 全部用盡）時，額外觸發一次性告警，避免第二次「靜默卡住兩年」
+- DB 查詢連續失敗（方案二的 retry 全部用盡）時，額外觸發一次性告警，避免第二次「靜默卡住兩年」
 - **餘額不足達重試上限時**：不是丟一則 Slack 訊息給工程師了事，而是直接觸發商戶通知管線——商戶後台主動彈出「因帳戶餘額不足，OO 筆退款卡住，請儘速儲值」，或自動寄送 Email/簡訊給商戶帳務聯絡人，客服窗口收到的則是「已通知商戶」的追蹤摘要，而非「請去通知商戶」的待辦
 
 
