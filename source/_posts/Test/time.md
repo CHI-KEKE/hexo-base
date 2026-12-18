@@ -1,7 +1,7 @@
 ---
 title: in
 date: 2026-09-24 14:10:00
-categories: Payment
+categories: 
 top_img: 
 cover : 
 toc:
