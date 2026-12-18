@@ -71,7 +71,7 @@ comments: true
 <div class="pdm-paper">
 <div class="pdm-hero">
 <div class="pdm-eyebrow">商品一起結帳，選項一起檢查</div>
-<h2>處理什麼問題？</h2>
+<h2>用途</h2>
 <p>多件商品放進同一台購物車，付款與配送方式必須符合每件商品的限制。</p>
 <p><code>CalculatePayDeliveryMappingProcessor</code> 找出共同支援的選項，再排除無法合法配對的金物流。</p>
 </div>

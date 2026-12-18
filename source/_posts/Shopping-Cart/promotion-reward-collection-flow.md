@@ -83,8 +83,6 @@ comments:
 
 <div class="rc-flow">
 
-## 全貌鏈路
-
 <div class="rc-lead">
 <p>同樣是修改回饋給券活動的商品，從後台畫面圈選與從批次匯入進入，會走到不同的 API。畫面圈選直接修改原商品集合；批次異動會先比較商品清單，再更新活動引用的集合。</p>
 </div>
@@ -118,7 +116,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>實線表示呼叫方向，虛線表示批次任務交接。第二條路徑由 SCMAPIV2 直接呼叫 Promotion WebAPI，SCM NMQ 是它的上游批次來源。</figcaption>
 </figure>
 
 <table>
@@ -161,20 +158,18 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>草地綠為處理步驟，棕色菱形為判斷，奶白色為結果；配色用於區分類型，不代表風險程度。圖中只展開給券活動的既有 fixed 商品集合，以及切換成全站或取消排除範圍的分支。</figcaption>
 </figure>
 
-`CollectionService` 直接增刪原集合，並建立 `SyncCollectionToPromotionTagJob`。這條路徑不經過活動的 `UpdateAsync`。
+1. `CollectionService` 直接增刪原集合，並建立 `SyncCollectionToPromotionTagJob`。這條路徑不經過活動的 `UpdateAsync`。
 
-`salepage-update` 會比較異動前後的商品清單。有實際新增或移除才進入 `UpdateAsync`；重複新增已有商品、移除不存在的商品，都不會在這個差異分支重建集合。
+2. `salepage-update` 會比較異動前後的商品清單。有實際新增或移除才進入 `UpdateAsync`；重複新增已有商品、移除不存在的商品，都不會在這個差異分支重建集合。
 
 <div class="rc-note">
-<strong>活動儲存也能直接進入更新流程。</strong> <code>POST /api/promotion-rules/update</code> 直接呼叫 <code>UpdateAsync</code>，沒有經過上述商品差異判斷。給券活動處理既有 fixed collection 時，即使商品清單相同，也會進入重建分支。<code>salepage-update</code> 呼叫 <code>UpdateAsync</code> 則是內部方法呼叫，不會再發送一次 HTTP update 請求。
-</div>
+<strong>活動儲存也能直接進入更新流程。</strong> <code>POST /api/promotion-rules/update</code> 直接呼叫 <code>UpdateAsync</code>，沒有經過上述商品差異判斷</div>
 
-範圍由「全站排除商品」改成「全站活動」時，排除類型從 `SalePage` 變為 `None`，會刪除目前排除範圍引用的集合。這與一般商品異動重建後保留舊集合，是不同分支。
+3. 範圍由「全站排除商品」改成「全站活動」時，排除類型從 `SalePage` 變為 `None`，會刪除目前排除範圍引用的集合。這與一般商品異動重建後保留舊集合，是不同分支。
 
-純全站且尚無排除集合時，`salepage-update` 的新增操作會先建立排除範圍，再進入商品比較；這個前置情境不包含在上圖的既有集合主線中。
+4. 純全站且尚無排除集合時，`salepage-update` 的新增操作會先建立排除範圍，再進入商品比較；這個前置情境不包含在上圖的既有集合主線中。
 
 <details class="rc-evidence">
 <summary>鏈路來源對照</summary>
@@ -196,8 +191,6 @@ flowchart TB
 
 <div class="rc-flow">
 
-## 歷史保留：規則與商品範圍
-
 <div class="rc-lead">
 <p>訂單成立後，活動商品可能已經異動，回饋卻還沒開始計算。此時除了找回下單當時的活動規則，也要考慮規則引用的商品集合，是否仍保有當時的內容。</p>
 </div>
@@ -213,7 +206,6 @@ flowchart TB
 <li><span class="cl-time">12:00</span><span class="cl-title">Worker 開始計算這筆訂單的回饋。</span><span class="cl-desc">使用 10:30 的訂單時間查詢規則，選回 V1。</span></li>
 </ol>
 
-這裡只討論商品範圍的歷史保留。商品甲是否最終獲得回饋，仍需由該版本的完整活動條件與計算結果決定。
 
 ### 歷史規則依訂單時間選取
 
@@ -238,7 +230,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>箭頭表示查詢與使用規則的順序。圖中只比較案例的 V1、V2，實際選取依活動更新時間，不是直接取最大的版本編號；未展開查無紀錄或其他驗證分支。</figcaption>
 </figure>
 
 <details class="rc-evidence">
@@ -271,7 +262,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>箭頭表示引用關係。這是沿用同一 ID 的對照情境，不假設 SMS 原地修改會新增 V2。若計算端直接讀取該集合、且沒有其他歷史快照保護，選回 V1 仍可能讀到異動後的商品範圍。</figcaption>
 </figure>
 
 <figure class="rc-figure">
@@ -289,7 +279,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>由上往下閱讀，箭頭表示規則引用集合，不代表 HTTP 呼叫或執行順序。此圖延續上述假設案例，只呈現重建成功後的引用關係；舊集合未被本次更新覆蓋或刪除。</figcaption>
 </figure>
 
 <details class="rc-evidence">
@@ -302,10 +291,10 @@ flowchart TB
 </details>
 
 <div class="rc-note">
-<strong>保存規則 JSON，不等於保存它引用的所有資料。</strong> 重建並保留舊集合，可以避免本次更新覆蓋舊規則引用的商品範圍。但這不表示集合天生不可修改，也不表示其他流程永遠不會刪除它。
+<strong>保存規則 JSON，不表示我們真的保存了它引用的所有資料，collectionid 雖然留下來，但如果 collection 背後圈選的內容被改變了，collectionid本身就質變了!</strong>
 </div>
 
-### 三種識別與版本，各自保存什麼
+### 三種識別與版本
 
 <table class="rc-version-table">
 <thead><tr><th>資料</th><th>代表的意義</th><th>歷史保留的判讀界線</th></tr></thead>
@@ -320,8 +309,6 @@ flowchart TB
 
 ### 已確認的保留行為與待查事項
 
-依分析文件，已確認 Worker 會依訂單時間選取歷史規則，也已確認給券活動的重建方法保留舊集合。兩者支持「重建用來隔離不同活動版本的商品範圍」這個設計目的推論；原始 Story 的需求說明尚未核對。
-
 <table>
 <thead><tr><th>情境</th><th>已確認行為</th><th>還需要查核</th></tr></thead>
 <tbody>
@@ -331,9 +318,6 @@ flowchart TB
 </tbody>
 </table>
 
-<div class="rc-note">
-<strong>尚不能據此判定已發生錯算。</strong> 本次來源尚未追到底層計算服務如何取得集合中的商品資格，也未確認 Collection Service 的刪除策略、保存期限與清理機制。「本次重建保留舊集合」是已確認行為；「所有歷史商品範圍都能永久還原」則尚無足夠證據。
-</div>
 
 <details class="rc-evidence">
 <summary>歷史保留的來源與提交紀錄</summary>
@@ -428,7 +412,6 @@ sequenceDiagram
 {% endmermaid %}
 
 </div>
-<figcaption>實線為呼叫，虛線為回傳，細長方塊表示處理期間。圖中合併各服務內的 Controller、Service 與 Client，只畫文件確認的新增成功主線；商品數量查詢的下游細節未展開。窄螢幕可在圖內左右捲動。</figcaption>
 </figure>
 
 <details class="rc-evidence">
@@ -459,10 +442,6 @@ sequenceDiagram
 </tbody>
 </table>
 
-<div class="rc-note">
-<strong>UI 的新增證據與 API 的增刪能力，需分開判讀。</strong> 分析文件定位到的給券 <code>onUpdate</code> 是新增方向。SMS 後端與 WebAPI 雖支援移除，仍不能推定所有給券 UI 移除操作都會即時走這條鏈路。
-</div>
-
 ### 修改之後：ID 沿用，內容改變
 
 假設活動 P 原本引用集合 A，內含商品 101、102；這次成功新增商品 103。
@@ -481,12 +460,7 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>上下兩個方框是同一份集合在不同時間的內容，不是兩個不同的 collection。箭頭表示本次新增操作，collectionId 沒有更換。</figcaption>
 </figure>
-
-這條路徑不呼叫活動的 `UpdateAsync`，也沒有改走「重建 collection、重新產生活動 RuleRecord」的流程。稽核紀錄與 PromotionTag 同步任務，都不能視為活動整體更新。
-
-第二章的歷史保留問題也因此成立：若舊規則引用同一個集合 ID，就需要進一步確認計算端如何讀取歷史商品範圍；僅憑本章鏈路，尚不能判定已造成錯算。
 
 <details class="rc-evidence">
 <summary>其他商品類型、補充欄位與查核邊界</summary>
@@ -548,7 +522,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>實線表示建立任務的呼叫順序，虛線表示批次交接。圖中未指定佇列實體、交付協定或重試機制；建立任務不等於活動商品已更新完成。</figcaption>
 </figure>
 
 <details class="rc-evidence">
@@ -603,12 +576,7 @@ sequenceDiagram
 {% endmermaid %}
 
 </div>
-<figcaption>實線為呼叫，虛線為回傳，垂直虛線是參與者生命線。本圖只展開符合轉送條件的成功主線，完整路徑與其他轉送分支列於下方。窄螢幕可在圖內左右捲動。</figcaption>
 </figure>
-
-<div class="rc-note">
-<strong>NMQ 是上游批次來源，SCMAPIV2 才直接呼叫 WebAPI。</strong> 其他系統也可能呼叫 SCM 公開 API，進入相同轉送鏈路；<code>salepage-update</code> 並非 NMQ 專用端點。
-</div>
 
 <details class="rc-evidence">
 <summary>完整 API、請求欄位與轉送條件</summary>
@@ -656,7 +624,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>箭頭表示服務內的商品比較流程。新增已有商品時，聯集數量不變；移除不存在的商品時，實際移除筆數為 0。本圖限定已存在商品／排除範圍的一般流程。</figcaption>
 </figure>
 
 <div class="rc-note">
@@ -694,7 +661,6 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>實線表示活動引用集合，虛線標示更新前後及舊集合保留結果。兩個活動方框是同一活動在不同時間的狀態；保留舊集合不代表它永遠不會被其他流程修改或刪除。</figcaption>
 </figure>
 
 `UpdateAsync` 處理給券的既有 fixed collection 時，建立新集合、填入商品全集，再更新活動關聯與規則，保存 RuleRecord／S3 快照。本次重建不刪除舊集合，與第三章直接修改原集合的結果不同。
@@ -758,16 +724,8 @@ flowchart TB
 {% endmermaid %}
 
 </div>
-<figcaption>實線是此情境的事件先後，並非同一支程式的連續呼叫；虛線是待驗證的風險推論。呼叫 DELETE 已有靜態分析依據，集合是否不可讀及計算是否受影響，仍未確認。窄螢幕可在圖內左右捲動。</figcaption>
 </figure>
 
-<div class="rc-note">
-<strong>這是尚待驗證的歷史引用風險，不能直接判定已經錯算。</strong> 已確認程式會呼叫 DELETE，但 Collection Service 採實體刪除或邏輯刪除、刪除後能否歷史查詢，以及計算端查無集合時會報錯、視為空集合或採取其他處理，均尚未確認。
-</div>
-
-刪除目標是該範圍目前引用的集合，不會在此分支遍歷清除歷次重建留下的所有集合。另外，給券批次移除最後一筆排除商品，不會在其 RuleRecord 分支自動將 `ExcludeTargetType` 改為 `None`；商品清單變空與明確切換範圍類型，應分開判讀。
-
-此補充依分析文件第七、九、十節整理。刪除分支位於 WebAPI `PromotionEngineService.cs:2819` 的 `UpdatePromotionProductTag`；fixed 集合經 `RemoveFixedSalepageCollection` 呼叫 `DELETE api/fixed-salepage-collections/{collectionId}`。歷史規則選取與集合讀取的查核界線，仍沿用第二章的說明。
 
 </div>
 

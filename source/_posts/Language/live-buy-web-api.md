@@ -202,7 +202,7 @@ comments:
   background: #fffaf3;
   box-shadow: 0 10px 24px rgba(86, 54, 35, .07);
 }
-#article-container #live-buy-web-api .lb-diagram pre.mermaid {
+#article-container #live-buy-web-api .lb-diagram .mermaid-wrap {
   margin: 0;
   padding: 0;
 }
@@ -282,7 +282,8 @@ Middleware 從 SSO 的第一個 `ShopId` 取得 `SupplierId`，再用 `SupplierI
 **偏好語系的查詢路徑**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     sso["SSO：第一個 ShopId、UserId"] --> shop["商店資訊：ShopId 對應 SupplierId"]
     shop --> ddb["DynamoDB：SupplierId + UserId 查偏好"]
@@ -290,7 +291,8 @@ flowchart TD
     classDef source fill:#fffaf3,stroke:#ad8569,color:#44362f,stroke-width:1.5px
     classDef result fill:#e9c99d,stroke:#966842,color:#44362f,stroke-width:2px
     class sso,shop,ddb source
-    class culture result</pre>
+    class culture result
+{% endmermaid %}
 </div>
 
 
@@ -324,7 +326,8 @@ flowchart TD
 **從進站到拿到語系的往返**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 sequenceDiagram
     participant ui as 前端
     participant api as LiveBuy WebAPI
@@ -333,7 +336,8 @@ sequenceDiagram
     ui->>api: checkAuth
     api-->>ui: 已登入
     ui->>api: current-locale
-    api-->>ui: en-US</pre>
+    api-->>ui: en-US
+{% endmermaid %}
 </div>
 
 例如 SSO 告訴我們：`UserId = u-123`、第一個 `ShopId = 17`。商店資料查出 `SupplierId = 900`，DynamoDB 裡 `900_u-123` 的偏好是 `en-US`。這次沒有有效的 `lang` Query 或 Cookie，環境也允許英文，那 `current-locale` 回來的就是 `"en-US"`。
@@ -356,7 +360,8 @@ sequenceDiagram
 **路由如何變成模組清單**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     route["/live-events 路由"] --> select["translation.config.ts 選模組"]
     select --> common["frontend.common"]
@@ -367,7 +372,8 @@ flowchart TD
     classDef source fill:#fffaf3,stroke:#ad8569,color:#44362f,stroke-width:1.5px
     classDef focus fill:#e9c99d,stroke:#966842,color:#44362f,stroke-width:2px
     class route,select,common,events,display source
-    class request focus</pre>
+    class request focus
+{% endmermaid %}
 </div>
 
 於是，前端拿著上一支 API 回來的 `en-US`，只要這兩份菜單
@@ -419,7 +425,8 @@ Content-Type: application/json
 **登入頁與錯誤頁的分流**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     entry["進入站台"] --> auth{"checkAuth"}
     auth -- "已登入" --> protected["受保護頁面：current-locale"]
@@ -432,7 +439,8 @@ flowchart TD
     classDef warn fill:#f7e1d8,stroke:#bb7b68,color:#543d34,stroke-width:1.5px
     class entry,auth,protected,oidc source
     class locale,texts public
-    class error warn</pre>
+    class error warn
+{% endmermaid %}
 </div>
 
 這就是 `client-modules/{locale}` 標上 `[AllowAnonymous]` 的原因，它得讓還沒有登入身分的人也拿得到「無權限」那幾個字。這個公開入口拿的是**指定模組的翻譯文字**，有權限頁面用來取得個人偏好結果的 `current-locale`，仍然需要身分
@@ -463,7 +471,8 @@ flowchart TD
 **建置時，翻譯如何進入 image**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     api["Translation API：模組清單"] --> init["translation.cake：Init Translation"]
     config["translation_config.json：Modules、Locales"] -. "查詢失敗時沿用 Modules" .-> init
@@ -476,7 +485,8 @@ flowchart TD
     classDef source fill:#fffaf3,stroke:#ad8569,color:#44362f,stroke-width:1.5px
     classDef focus fill:#e9c99d,stroke:#966842,color:#44362f,stroke-width:2px
     class api,config,init,autogen,json,cs,pod source
-    class image focus</pre>
+    class image focus
+{% endmermaid %}
 </div>
 
 ## 讀取翻譯的 client 如何接進程式
@@ -508,7 +518,8 @@ flowchart TD
 **同一個 image、三個 Pod 的版本落差**
 
 <div class="lb-diagram">
-<pre class="mermaid">%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
+{% mermaid %}
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#fff5e7", "primaryBorderColor": "#a67551", "primaryTextColor": "#44362f", "lineColor": "#9b765c", "secondaryColor": "#f2dfc8", "tertiaryColor": "#fffaf3", "background": "#fffaf3", "actorBkg": "#f2dfc8", "actorBorder": "#a67551", "actorTextColor": "#44362f", "signalColor": "#80583f", "signalTextColor": "#44362f", "fontFamily": "Noto Sans TC, sans-serif", "fontSize": "15px"}}}%%
 flowchart TD
     image["既有 image：舊翻譯"] --> a["Pod A"]
     image --> b["Pod B"]
@@ -522,7 +533,8 @@ flowchart TD
     classDef stale fill:#ede8e1,stroke:#a99d92,color:#594d45,stroke-width:1.5px
     class image,a,b,c,fetch source
     class newer focus
-    class older stale</pre>
+    class older stale
+{% endmermaid %}
 </div>
 
 這也是目前多語系設計上的缺點
