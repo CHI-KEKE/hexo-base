@@ -12,7 +12,7 @@ comments: true
 
 {% tabs shopping-cart-checkout-pay-shipping %}
 
-<!-- tab 01．處理什麼問題 -->
+<!-- tab 01．用途 -->
 
 <style>
 #article-container .cps-paper{--ink:#1f2430;--sub:#5b6472;--line:#ece7dc;--card:#fff;background:#fbf9f4;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:24px;font-family:"Segoe UI","Microsoft JhengHei",sans-serif;line-height:1.85;}
@@ -60,6 +60,40 @@ comments: true
 #article-container .cps-pay-lifecycle>li:nth-child(5):before{background:#517ab0;}
 @media(max-width:600px){ #article-container .cps-matrix table{display:table;}#article-container .cps-matrix thead{display:table-header-group;}#article-container .cps-matrix tbody{display:table-row-group;}#article-container .cps-matrix tr{display:table-row;}#article-container .cps-matrix td,#article-container .cps-matrix th{display:table-cell;padding:8px 6px;font-size:.82rem;} }
 #article-container .cps-flow .cps-branch{margin:12px 0 0;padding:10px 14px;border-left:3px solid #517ab0;background:var(--card);border-radius:0 8px 8px 0;}
+#article-container .cps-switch-figure,#article-container .cps-concept-figure,#article-container .cps-snapshot-figure{margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow-x:auto;}
+#article-container .cps-switch-track{display:grid;grid-template-columns:minmax(250px,1fr) 44px minmax(250px,1fr);align-items:stretch;min-width:590px;}
+#article-container .cps-switch-case{padding:16px 18px;border-top:4px solid #517ab0;background:#f7f9fc;}
+#article-container .cps-switch-case.after{border-top-color:#12a594;background:#f1faf7;}
+#article-container .cps-switch-title{display:block;margin-bottom:10px;font-weight:700;color:var(--ink);}
+#article-container .cps-fee-row{display:grid;grid-template-columns:1fr auto;gap:18px;padding:7px 0;border-bottom:1px dashed var(--line);color:var(--sub);}
+#article-container .cps-fee-row:last-of-type{border-bottom:0;}
+#article-container .cps-fee-row.winner{color:#20554d;font-weight:700;}
+#article-container .cps-switch-arrow{display:flex;align-items:center;justify-content:center;color:#92502c;font-size:1.55rem;font-weight:700;}
+#article-container .cps-switch-result{margin-top:10px;padding-top:10px;border-top:2px solid currentColor;color:#92502c;font-weight:700;}
+#article-container .cps-figure-caption{margin-top:12px;color:var(--sub);font-size:.9rem;}
+#article-container .cps-concept-stack{min-width:620px;}
+#article-container .cps-concept-row{display:grid;grid-template-columns:150px minmax(240px,1fr) minmax(210px,.8fr);align-items:center;border-bottom:1px solid var(--line);}
+#article-container .cps-concept-row:last-child{border-bottom:0;}
+#article-container .cps-concept-name{padding:16px;font-weight:700;color:#fff;background:#517ab0;}
+#article-container .cps-concept-row:nth-child(2) .cps-concept-name{background:#7b68ee;}
+#article-container .cps-concept-row:nth-child(3) .cps-concept-name{background:#12a594;}
+#article-container .cps-concept-role{position:relative;padding:16px 34px 16px 18px;color:var(--ink);}
+#article-container .cps-concept-role:after{content:"→";position:absolute;right:10px;color:#92502c;font-weight:700;}
+#article-container .cps-concept-boundary{padding:16px;background:#f7f4ed;color:var(--sub);}
+#article-container .cps-snapshot-track{display:flex;min-width:760px;}
+#article-container .cps-snapshot-step{position:relative;flex:1;padding:36px 18px 14px;border-top:3px solid #d7ccb9;color:var(--sub);}
+#article-container .cps-snapshot-step:before{content:attr(data-step);position:absolute;top:-18px;left:18px;display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#517ab0;color:#fff;font-weight:700;}
+#article-container .cps-snapshot-step:not(:last-child):after{content:"→";position:absolute;right:-8px;top:38px;color:#92502c;font-size:1.3rem;font-weight:700;z-index:1;}
+#article-container .cps-snapshot-step:nth-child(2):before{background:#7b68ee;}
+#article-container .cps-snapshot-step:nth-child(3):before{background:#d18a3e;}
+#article-container .cps-snapshot-step:nth-child(4):before{background:#12a594;}
+#article-container .cps-snapshot-step strong{display:block;margin-bottom:7px;}
+#article-container .cps-snapshot-step span{display:block;}
+[data-theme="dark"] #article-container .cps-switch-case{background:#29313b;}
+[data-theme="dark"] #article-container .cps-switch-case.after{background:#243833;}
+[data-theme="dark"] #article-container .cps-fee-row.winner{color:#a7e4d3;}
+[data-theme="dark"] #article-container .cps-concept-boundary{background:#34332f;}
+@media(max-width:600px){ #article-container .cps-switch-figure,#article-container .cps-concept-figure,#article-container .cps-snapshot-figure{padding:14px;}#article-container .cps-figure-caption{font-size:.84rem;} }
 </style>
 <div class="cps-paper" data-article-revision="checkout-options-intro-20261012-v3">
 <div class="cps-hero">
@@ -74,6 +108,12 @@ comments: true
 <li><strong>本次購物車狀態：</strong>目前配送選擇、配送地區、金額與運費券等資訊，影響篩選與推薦結果。</li>
 </ul>
 <p>執行時也會取得金物流配對設定，確認哪些付款方式能搭配哪些配送方式。</p>
+
+
+![](https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/take-flow-from-upper.png)
+
+
+
 <h3>重點產出：寫回兩份顯示清單</h3>
 <p>結果寫入同一份購物車的 <code>CheckoutType</code>，供後續流程與頁面使用。</p>
 <div class="cps-outputs">
@@ -88,7 +128,13 @@ comments: true
 <p>整理配送方式、地區與運費明細，保留可用選項及推薦標記。</p>
 </div>
 </div>
-<h3>在流程中負責哪一段？</h3>
+
+
+
+![](https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/pass-flow-down.png)
+
+
+<h3>在整體流程中的角色</h3>
 <ol class="cps-flow" aria-label="金物流選單的主要處理順序">
 <li><strong>前面：準備計算資料</strong>算好商品金物流交集、運費與可用分期。</li>
 <li class="current"><strong>這裡：整理顯示選單</strong>組裝付款與配送清單，供頁面與後續流程使用。</li>
@@ -287,9 +333,29 @@ comments: true
 <li class="current"><strong>第一次：建立新的付款選單</strong>檢查「至少有一種物流能搭配」，再依付款分類組裝。新清單會取代舊清單。</li>
 <li class="current"><strong>第二次：依本次物流收斂</strong>檢查「能搭配本次採用的物流」，再套用特殊訂單規則。產生新的 List 容器，保留的群組物件沿用第一次的物件。</li>
 </ol>
-<p>已有已選物流時，以該物流篩選；尚未選物流時，以最低費用候選篩選，候選選擇也考慮可否預選。走到這裡不代表消費者一定已經選好物流。</p>
+{% mermaid %}
+flowchart TD
+    START["第二次賦值：決定物流篩選基準"]
+    HAS_SELECTED{"已有已選物流？"}
+    SELECTED["以已選物流作為篩選基準"]
+    CANDIDATE["綜合最低費用與可否預選<br/>選出候選物流"]
+    FILTER["依採用的物流<br/>收斂付款顯示群組"]
+    NOTE["此處只是取得計算用物流<br/>不代表消費者已完成物流選擇"]
+    START --> HAS_SELECTED
+    HAS_SELECTED -->|"是"| SELECTED
+    HAS_SELECTED -->|"否"| CANDIDATE
+    SELECTED --> FILTER
+    CANDIDATE --> FILTER
+    FILTER --> NOTE
+    style START fill:#F5A623,color:#fff
+    style HAS_SELECTED fill:#4A90D9,color:#fff
+    style SELECTED fill:#4A90D9,color:#fff
+    style CANDIDATE fill:#4A90D9,color:#fff
+    style FILTER fill:#7B68EE,color:#fff
+    style NOTE fill:#555555,color:#fff
+{% endmermaid %}
 
-<h4 id="假設例子：付款清單為什麼會縮小？">假設例子：付款清單為什麼會縮小？</h4>
+<h3 id="假設例子：付款清單為什麼會縮小？">假設例子：付款清單為什麼會縮小？</h3>
 <p>假設來源有信用卡與 ATM，現有配送有宅配與超商取貨；其他門檻皆通過，配對設定如下：</p>
 <div class="cps-table cps-matrix"><table>
 <thead>
@@ -315,7 +381,7 @@ comments: true
 <li><strong>第二次賦值：</strong> 若本次採用超商取貨，只保留信用卡；若採用宅配，兩者都保留。</li>
 </ul>
 
-<h4 id="為什麼用-statisticstypedefs？">為什麼用 <code>statisticsTypeDefs</code>？</h4>
+<h3 id="為什麼用-statisticstypedefs？">為什麼用 <code>statisticsTypeDefs</code>？</h3>
 <p>顯示清單按 <code>StatisticsTypeDef</code> 組成付款分類，所以也用同一欄位比對本次物流允許的分類白名單。<code>PayProfileTypeDef</code> 則是分類底下的具體付款明細。這次篩選保留或移除整個群組，不會逐一重篩群組內的 <code>PayTypeList</code>。</p>
 
 <details class="cps-detail"><summary>第一次賦值詳情：呼叫順序、分組與各金流規則</summary>
@@ -723,8 +789,9 @@ comments: true
 </details>
 </section>
 <section class="cps-method-part">
-<h3 id="分組與排序是兩件事">分組與排序是兩件事</h3>
+<h3 id="分組">分組</h3>
 <p><strong>分組依據是付款分類 <code>StatisticsTypeDef</code>。</strong> 同分類的底層付款明細放在群組的 <code>PayTypeList</code>；分期則能在同一分類下產生多個選項，因此分類不是每筆選項的唯一識別。</p>
+<h3 id="排序">排序</h3>
 <p><strong>排序由 <code>StatisticsTypeDefComparer</code> 決定。</strong> 先有市場預設順序，後面的設定符合條件才覆蓋：</p>
 
 <ol class="cps-flow" aria-label="付款分類排序設定的覆蓋順序"><li><strong>市場預設</strong><p>依 <code>SystemDefault:Country</code> 使用 TW 或其他市場的內建順序。</p>
@@ -1074,107 +1141,145 @@ comments: true
 
 <!-- tab 05．cheapestFeeShippingProfile -->
 
-<div class="cps-paper" data-article-revision="checkout-cheapest-20261012-v1">
+<div class="cps-paper" data-article-revision="checkout-cheapest-20261215-v2">
 <section class="cps-cheapest-part">
 <div class="cps-hero"><div class="cps-eyebrow">還沒選物流時，付款選單先以誰為準？</div><h2><code>cheapestFeeShippingProfile</code></h2><p>它是系統算出的最低費用物流候選。購物車尚未選好物流時，先用這個候選決定可以顯示哪些付款方式。</p></div>
 <h3 id="怎麼挑出來？">怎麼挑出來？</h3>
 
-<ol class="cps-flow" aria-label="最低費用物流候選的計算順序"><li><p><strong>先標出各溫層最便宜的明細（<code>CalculateDeliveryTypeIsCheapestFee</code>）</strong></p>
-<p>同一配送方式、地區內，各溫層挑一筆最低費用明細，標記 <code>IsCheapestFee</code>。不符合配送地區的宅配重量計價明細不參與這次挑選。</p>
-</li>
-<li><p><strong>留下可搭配付款的物流（<code>CalculateCheckoutShippingTypeAsync</code>）</strong></p>
-<p>用目前 <code>PayTypeList</code> 的付款分類查 Mapping，留下相容物流，再按配送方式、地區與 <code>Sort</code> 分組。</p>
-</li>
-<li><p><strong>加總後比較費用</strong></p>
-<p>每組加總已標記的各溫層費用，費用低的優先；同價時再看 <code>Sort</code>。例如常溫 60 元＋冷藏 120 元，合計為 180 元。</p>
-</li>
-<li><p><strong>依可否預選調整候選</strong></p>
-<p>原本最便宜的若不可預選，但有其他可預選物流，就改用「可預選中最便宜的」。全部都不可預選時，保留原候選。</p>
-</li></ol>
+{% mermaid %}
+flowchart TD
+    START["讀取 DeliveryTypeList"]
+    FILTER["排除地區不符的宅配重量計價明細"]
+    TEMP["依配送方式、地區與溫層分組"]
+    DETAIL["各溫層標記一筆最低費用明細"]
+    COMPATIBLE["依 PayTypeList 與 Mapping 留下相容物流"]
+    SHIPPING["依配送方式、地區與 Sort 組成物流群組"]
+    SUM["加總各溫層的 IsCheapestFee 明細"]
+    RANK["先比總費用，同價再比 Sort"]
+    CAN{"原本最便宜候選可預選？"}
+    KEEP["保留原候選"]
+    OTHER{"存在其他可預選物流？"}
+    REPLACE["改用可預選中費用最低者"]
+    START --> FILTER --> TEMP --> DETAIL --> COMPATIBLE --> SHIPPING --> SUM --> RANK --> CAN
+    CAN -->|"是"| KEEP
+    CAN -->|"否"| OTHER
+    OTHER -->|"是"| REPLACE
+    OTHER -->|"否"| KEEP
+    style START fill:#F5A623,color:#fff
+    style FILTER fill:#7B68EE,color:#fff
+    style TEMP fill:#4A90D9,color:#fff
+    style DETAIL fill:#4A90D9,color:#fff
+    style COMPATIBLE fill:#7B68EE,color:#fff
+    style SHIPPING fill:#4A90D9,color:#fff
+    style SUM fill:#7B68EE,color:#fff
+    style RANK fill:#7B68EE,color:#fff
+    style CAN fill:#4A90D9,color:#fff
+    style OTHER fill:#4A90D9,color:#fff
+    style KEEP fill:#5BA85B,color:#fff
+    style REPLACE fill:#5BA85B,color:#fff
+{% endmermaid %}
+<p>群組費用會加總各溫層已標記的最低明細。例如常溫 60 元加上冷藏 120 元，群組合計為 180 元。</p>
 <p>因此這個變數最後保存的候選，不一定是所有物流中費用最低的那一個；可否預選也會影響結果。不可預選不等於不能使用。</p>
 
 </section>
 <section class="cps-cheapest-part">
 <h3 id="哪些因素會改變「最便宜」？">哪些因素會改變「最便宜」？</h3>
-<div class="cps-table"><table>
-<thead>
-<tr>
-<th>因子</th>
-<th>對結果的影響</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>可用付款與物流</td>
-<td>無法搭配目前付款方式的物流，不加入候選比較。</td>
-</tr>
-<tr>
-<td>配送地區與商品溫層</td>
-<td>不同地區可能有不同費用；多溫層要加總各溫層最低費用。</td>
-</tr>
-<tr>
-<td>前面已算好的運費</td>
-<td>商品、重量或促銷改變運費，都可能改變最低費用候選。</td>
-</tr>
-<tr>
-<td>已選運費券</td>
-<td>沒選券比較 <code>TotalFee</code>；選券後以群組的 <code>EstimateTotalFee</code> 比較。</td>
-</tr>
-<tr>
-<td>預選資格與 <code>Sort</code></td>
-<td>不可預選時可能換候選；費用相同時以 <code>Sort</code> 由小到大決定先後。</td>
-</tr>
-</tbody></table></div>
+{% mermaid %}
+flowchart LR
+    PAY["目前可用的付款與物流"]
+    AREA["配送地區與商品溫層"]
+    FEE["商品、重量與促銷算出的運費"]
+    COUPON["是否已選運費券"]
+    PRESELECT["CanDefaultSelected"]
+    SORT["Sort"]
+    RANGE["限制參與比較的物流"]
+    TOTAL["決定群組比較費用"]
+    ORDER["費用排序與同價排序"]
+    ADJUST["依預選資格調整候選"]
+    RESULT["cheapestFeeShippingProfile"]
+    PAY --> RANGE
+    AREA --> RANGE
+    AREA --> TOTAL
+    FEE --> TOTAL
+    COUPON -->|"未選券：TotalFee"| TOTAL
+    COUPON -->|"已選券：EstimateTotalFee"| TOTAL
+    RANGE --> ORDER
+    TOTAL --> ORDER
+    SORT -->|"同價時由小到大"| ORDER
+    ORDER --> ADJUST
+    PRESELECT --> ADJUST
+    ADJUST --> RESULT
+    style PAY fill:#4A90D9,color:#fff
+    style AREA fill:#4A90D9,color:#fff
+    style FEE fill:#4A90D9,color:#fff
+    style COUPON fill:#4A90D9,color:#fff
+    style PRESELECT fill:#4A90D9,color:#fff
+    style SORT fill:#4A90D9,color:#fff
+    style RANGE fill:#7B68EE,color:#fff
+    style TOTAL fill:#7B68EE,color:#fff
+    style ORDER fill:#7B68EE,color:#fff
+    style ADJUST fill:#7B68EE,color:#fff
+    style RESULT fill:#5BA85B,color:#fff
+{% endmermaid %}
+<p>無法搭配目前付款方式的物流不參與比較。不同地區、多溫層、商品重量、促銷與運費券都可能改變比較費用；費用相同時才使用 <code>Sort</code> 決定先後。</p>
+
+
+![](https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/cheapest.png)
+
 
 <h3 id="例子：運費券讓宅配變成最便宜">例子：運費券讓宅配變成最便宜</h3>
 <p>假設宅配與超商取貨都可用、都允許預選，且上游已算好運費券的預估結果：</p>
-
-<div class="cps-table cps-matrix"><table>
-<thead>
-<tr>
-<th>物流</th>
-<th>沒選運費券</th>
-<th>選宅配運費券</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>宅配</td>
-<td>100 元</td>
-<td>0 元</td>
-</tr>
-<tr>
-<td>超商取貨</td>
-<td>60 元</td>
-<td>60 元</td>
-</tr>
-</tbody></table></div>
-
-<ul>
-<li><strong>沒選券：</strong> 超商取貨 60 元最低，候選是超商取貨。</li>
-<li><strong>選了宅配運費券：</strong> 宅配預估為 0 元，候選改成宅配。</li>
-</ul>
+<figure class="cps-switch-figure" aria-label="運費券套用前後的最低費用候選比較">
+<div class="cps-switch-track">
+<div class="cps-switch-case">
+<span class="cps-switch-title">沒選運費券</span>
+<div class="cps-fee-row"><span>宅配</span><b>100 元</b></div>
+<div class="cps-fee-row winner"><span>超商取貨</span><b>60 元</b></div>
+<div class="cps-switch-result">最低候選：超商取貨</div>
+</div>
+<div class="cps-switch-arrow" aria-hidden="true">→</div>
+<div class="cps-switch-case after">
+<span class="cps-switch-title">選宅配運費券</span>
+<div class="cps-fee-row winner"><span>宅配</span><b>預估 0 元</b></div>
+<div class="cps-fee-row"><span>超商取貨</span><b>60 元</b></div>
+<div class="cps-switch-result">最低候選：宅配</div>
+</div>
+</div>
+<figcaption class="cps-figure-caption">運費券改變的是比較使用的預估費用，因此候選從超商取貨切換為宅配。</figcaption>
+</figure>
 <p>這裡使用上游的運費結果比較，不在這個步驟重新計算運費券優惠。</p>
 
 </section>
 <section class="cps-cheapest-part">
 <h3 id="怎麼影響付款方式？">怎麼影響付款方式？</h3>
 <p>先讀取 <code>shoppingCart.SelectedCheckoutShippingTypeGroup</code>。它是購物車目前的已選物流，可能來自消費者，也可能是前一輪系統預選。</p>
-<div class="cps-table"><table>
-<thead>
-<tr>
-<th>目前狀態</th>
-<th><code>selectedShippingTypeDef</code> 採用誰？</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>已選宅配，即使超商更便宜</td>
-<td>使用已選宅配的物流類型。</td>
-</tr>
-<tr>
-<td>尚未選物流，超商候選最便宜</td>
-<td>使用 <code>cheapestFeeShippingProfile</code> 的物流類型。</td>
-</tr>
-</tbody></table></div>
-<p>採用的物流類型 → 查金物流 Mapping → 取得 <code>statisticsTypeDefs</code> → 第二次篩選 <code>DisplayPayTypeList</code>。特殊訂單條件仍會進一步調整這份白名單。</p>
+{% mermaid %}
+flowchart TD
+    READ["讀取 SelectedCheckoutShippingTypeGroup"]
+    SELECTED{"目前已有選中物流？"}
+    USE_SELECTED["採用已選物流類型"]
+    USE_CHEAPEST["採用 cheapestFeeShippingProfile 的物流類型"]
+    TYPE["取得 selectedShippingTypeDef"]
+    MAPPING["查詢金物流 Mapping"]
+    STATS["取得 statisticsTypeDefs 白名單"]
+    SPECIAL["套用特殊訂單條件"]
+    PAY["第二次篩選 DisplayPayTypeList"]
+    READ --> SELECTED
+    SELECTED -->|"是"| USE_SELECTED
+    SELECTED -->|"否"| USE_CHEAPEST
+    USE_SELECTED --> TYPE
+    USE_CHEAPEST --> TYPE
+    TYPE --> MAPPING --> STATS --> SPECIAL --> PAY
+    style READ fill:#F5A623,color:#fff
+    style SELECTED fill:#4A90D9,color:#fff
+    style USE_SELECTED fill:#5BA85B,color:#fff
+    style USE_CHEAPEST fill:#5BA85B,color:#fff
+    style TYPE fill:#7B68EE,color:#fff
+    style MAPPING fill:#4A90D9,color:#fff
+    style STATS fill:#4A90D9,color:#fff
+    style SPECIAL fill:#7B68EE,color:#fff
+    style PAY fill:#555555,color:#fff
+{% endmermaid %}
 
 <p><strong>這個步驟先決定付款清單以哪種物流為準。</strong> 它也參與推薦標記的判斷，後面的 <code>PickupShoppingCartCheckoutTypeProcessor</code> 再維護實際的已選物流群組。最低費用候選不等於消費者已選的結果，也不代表配送顯示清單只剩這一種物流。</p>
 
@@ -1224,30 +1329,30 @@ comments: true
 
 <!-- tab 06．預選與 canDefaultSelectedCheapest -->
 
-<div class="cps-paper" data-article-revision="checkout-preselect-20261012-v1">
+<div class="cps-paper" data-article-revision="checkout-preselect-20261215-v2">
 <section class="cps-preselect-part">
 <div class="cps-hero"><div class="cps-eyebrow">系統先選好一項，消費者仍可更改</div><h2>預選與 <code>canDefaultSelectedCheapest</code></h2><p>預選就是消費者還沒自己選時，系統先選好一個選項。它會影響後續運費與可搭配的付款方式，不只是畫面停在哪一項。</p></div>
 <h3 id="三個概念，分開看">三個概念，分開看</h3>
-<div class="cps-table"><table>
-<thead>
-<tr>
-<th>概念</th>
-<th>意思</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>可否預選：<code>CanDefaultSelected</code></td>
-<td>true 表示允許系統預先選它，但不保證選中；false 限制自動挑選策略，不等於物流不能使用。</td>
-</tr>
-<tr>
-<td>推薦標記：<code>IsRecommend</code></td>
-<td>標示本輪計算推薦的配送群組，不等於已經選中。</td>
-</tr>
-<tr>
-<td>已選結果：<code>SelectedCheckoutShippingTypeGroup</code></td>
-<td>購物車目前選中的物流，可能來自消費者，也可能來自前一輪系統預選。</td>
-</tr>
-</tbody></table></div>
+<figure class="cps-concept-figure" aria-label="預選資格、推薦標記與已選結果的三層關係">
+<div class="cps-concept-stack">
+<div class="cps-concept-row">
+<div class="cps-concept-name">資格層</div>
+<div class="cps-concept-role"><code>CanDefaultSelected</code> 限制系統自動挑選策略</div>
+<div class="cps-concept-boundary">true 只表示允許預選；false 不代表物流不能使用</div>
+</div>
+<div class="cps-concept-row">
+<div class="cps-concept-name">推薦層</div>
+<div class="cps-concept-role"><code>IsRecommend</code> 標示本輪推薦的配送群組</div>
+<div class="cps-concept-boundary">推薦標記不等於已經選中</div>
+</div>
+<div class="cps-concept-row">
+<div class="cps-concept-name">結果層</div>
+<div class="cps-concept-role"><code>SelectedCheckoutShippingTypeGroup</code> 保存目前選中的物流</div>
+<div class="cps-concept-boundary">可能來自消費者，也可能來自前一輪系統預選</div>
+</div>
+</div>
+<figcaption class="cps-figure-caption">三個欄位分別回答「能否被自動挑選」、「本輪推薦誰」與「現在實際選中誰」。</figcaption>
+</figure>
 
 <p>預選結果在畫面上通常會呈現勾選狀態，消費者仍可更改。實際畫面呈現由前端負責。</p>
 
@@ -1255,49 +1360,53 @@ comments: true
 <section class="cps-preselect-part">
 <h3 id="例子：免費的門市自取，為什麼不直接選？">例子：免費的門市自取，為什麼不直接選？</h3>
 <p>假設尚未選物流，以下三種都可用：</p>
-
-<div class="cps-table cps-matrix"><table>
-<thead>
-<tr>
-<th>物流</th>
-<th>運費</th>
-<th>可否預選</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>門市自取</td>
-<td>0 元</td>
-<td>否</td>
-</tr>
-<tr>
-<td>超商取貨</td>
-<td>60 元</td>
-<td>是</td>
-</tr>
-<tr>
-<td>宅配</td>
-<td>100 元</td>
-<td>是</td>
-</tr>
-</tbody></table></div>
-
-<p>免費不代表消費者方便到門市。這個例子中，系統會把最低費用候選改成超商取貨，再用它篩選付款方式。</p>
-<p><strong>門市自取仍可保留在清單，供消費者自行選擇。</strong> 不可預選不是停用；能否完成結帳仍須符合其他條件。</p>
+{% mermaid %}
+flowchart TD
+    START["尚未選物流，三種物流都可使用"]
+    LOCATION["門市自取：0 元，不可預選"]
+    STORE["超商取貨：60 元，可預選"]
+    HOME["宅配：100 元，可預選"]
+    CHEAPEST["原最低候選：門市自取 0 元"]
+    CAN{"門市自取可預選？"}
+    KEEP["保留門市自取作為候選"]
+    REPLACE["改用可預選中最低的超商取貨"]
+    PAY["以超商取貨候選篩選付款方式"]
+    LIST["顯示清單仍保留門市、超商與宅配"]
+    USER["消費者仍可自行選擇門市自取"]
+    START --> LOCATION --> CHEAPEST
+    START --> STORE --> CHEAPEST
+    START --> HOME --> CHEAPEST
+    CHEAPEST --> CAN
+    CAN -->|"是"| KEEP
+    CAN -->|"否"| REPLACE --> PAY
+    START --> LIST --> USER
+    style START fill:#F5A623,color:#fff
+    style LOCATION fill:#4A90D9,color:#fff
+    style STORE fill:#4A90D9,color:#fff
+    style HOME fill:#4A90D9,color:#fff
+    style CHEAPEST fill:#4A90D9,color:#fff
+    style CAN fill:#4A90D9,color:#fff
+    style KEEP fill:#5BA85B,color:#fff
+    style REPLACE fill:#5BA85B,color:#fff
+    style PAY fill:#555555,color:#fff
+    style LIST fill:#4A90D9,color:#fff
+    style USER fill:#5BA85B,color:#fff
+{% endmermaid %}
+<p>免費不代表消費者方便到門市。不可預選只影響自動挑選，不是停用；能否完成結帳仍須符合其他條件。</p>
 
 </section>
 <section class="cps-preselect-part">
 <h3 id="這個布林值，記住的是「原本」的候選">這個布林值，記住的是「原本」的候選</h3>
 <p>在 <code>CalculateCheckoutShippingTypeAsync</code> 中，<code>canDefaultSelectedCheapest</code> 先記錄原本最低費用候選的 <code>CanDefaultSelected</code>。後來換候選時，這個值不會跟著重算。</p>
-
-<ol class="cps-flow" aria-label="原候選資格、替代候選與推薦標記的關係"><li><p><strong>原候選：門市自取 0 元</strong></p>
-<p>原候選不可預選，所以 <code>canDefaultSelectedCheapest = false</code>。</p>
-</li>
-<li><p><strong>換候選：超商取貨 60 元</strong></p>
-<p>改成可預選中最便宜的 <code>cheapestFeeShippingProfile</code>，但布林值仍為 false。</p>
-</li>
-<li><p><strong>推薦標記：不會自動變成 true</strong></p>
-<p><code>IsRecommend</code> 要求該布林值為 true，並符合候選的配送類型與地區。因此這次替代的超商取貨不會被標成推薦。</p>
-</li></ol>
+<figure class="cps-snapshot-figure" aria-label="canDefaultSelectedCheapest 保存原候選資格的變數快照">
+<div class="cps-snapshot-track">
+<div class="cps-snapshot-step" data-step="1"><strong>記錄原候選</strong><span>門市自取 0 元不可預選，因此 <code>canDefaultSelectedCheapest = false</code>。</span></div>
+<div class="cps-snapshot-step" data-step="2"><strong>替換物流候選</strong><span><code>cheapestFeeShippingProfile</code> 改成可預選中最低的超商取貨 60 元。</span></div>
+<div class="cps-snapshot-step" data-step="3"><strong>布林值保留快照</strong><span>候選雖然已換成超商取貨，布林值仍維持原本的 false。</span></div>
+<div class="cps-snapshot-step" data-step="4"><strong>計算推薦標記</strong><span><code>IsRecommend</code> 要求布林值為 true 且配送類型與地區相符，因此本次不標推薦。</span></div>
+</div>
+<figcaption class="cps-figure-caption">候選物件會被替換，但資格布林值保存的是替換前的原始快照。</figcaption>
+</figure>
 <p><strong>沒有推薦標記，不代表後續不能選中。</strong> 這個 Processor 先整理候選與推薦；後面的 <code>PickupShoppingCartCheckoutTypeProcessor</code> 再處理已選結果。</p>
 
 </section>
@@ -1343,98 +1452,127 @@ comments: true
 
 <!-- tab 07．DisplayShippingTypeList -->
 
-<div class="cps-paper" data-article-revision="checkout-display-shipping-20261012-v1">
+<div class="cps-paper" data-article-revision="checkout-display-shipping-20261215-v2">
 <section class="cps-shipping-part">
 <div class="cps-hero"><div class="cps-eyebrow">把配送明細，整理成可選的收貨方式</div><h2><code>DisplayShippingTypeList</code></h2><p>這份清單回答「目前有哪些配送方式可選」，例如宅配、超商取貨、門市自取。每個選項包含配送明細、地區、名稱，以及可否預選與推薦標記。</p></div>
 <h3 id="從哪裡來？">從哪裡來？</h3>
-<p>新建購物車時，<code>CheckoutType.DisplayShippingTypeList</code> 預設為 <code>null</code>。上游先準備 <code>CheckoutType.DeliveryTypeList</code>，包含可用配送明細與已算好的運費，本 Processor 再首次組裝顯示清單。</p>
-<p>快取載入或促銷後重算時，可能已有舊清單。本次會重新組裝並覆寫，不是每次都從 <code>null</code> 開始。</p>
+{% mermaid %}
+flowchart LR
+    NEW["新建購物車"]
+    NULL["DisplayShippingTypeList 預設為 null"]
+    CACHE["快取載入或促銷後重算"]
+    OLD["可能已有舊的顯示清單"]
+    UPSTREAM["上游準備 DeliveryTypeList 與已算好的運費"]
+    BUILD["本 Processor 重新組裝顯示清單"]
+    WRITE["整份覆寫 DisplayShippingTypeList"]
+    NEW --> NULL --> BUILD
+    CACHE --> OLD --> BUILD
+    UPSTREAM --> BUILD --> WRITE
+    style NEW fill:#F5A623,color:#fff
+    style CACHE fill:#F5A623,color:#fff
+    style NULL fill:#4A90D9,color:#fff
+    style OLD fill:#4A90D9,color:#fff
+    style UPSTREAM fill:#4A90D9,color:#fff
+    style BUILD fill:#7B68EE,color:#fff
+    style WRITE fill:#5BA85B,color:#fff
+{% endmermaid %}
+<p>因此首次建立可能從 <code>null</code> 開始，重算則可能從舊清單開始；兩條路徑最後都使用本輪 <code>DeliveryTypeList</code> 重新組裝並覆寫。</p>
 
 </section>
 <section class="cps-shipping-part">
 <h3 id="五個步驟，最後整份賦值一次">五個步驟，最後整份賦值一次</h3>
 <p>主要組裝位置是 <code>CalculateCheckoutShippingTypeAsync</code>：</p>
-
-<ol class="cps-flow" aria-label="配送顯示清單的組裝與賦值流程"><li><p><strong>挑可用物流</strong></p>
-<p>透過金物流 Mapping，留下能搭配目前付款方式的配送明細。</p>
-</li>
-<li><p><strong>整理成配送群組</strong></p>
-<p>依配送類型、地區與 <code>Sort</code> 分組，把各溫層明細放入群組的 <code>DeliveryTypeList</code>。</p>
-</li>
-<li><p><strong>補上資格與推薦</strong></p>
-<p>帶入 <code>CanDefaultSelected</code>，依最低費用候選及原候選資格設定 <code>IsRecommend</code>；特殊零元訂單情境另排除不適用的後付款配送。</p>
-</li>
-<li><p><strong>還原明細選取狀態</strong></p>
-<p>舊清單非空時，依明細 ID 還原 <code>IsSelected</code>；若某溫層完全漏選，補選該溫層明細。</p>
-</li>
-<li><p><strong>補名稱，寫回清單</strong></p>
-<p><code>AssignShippingTypeNameAsync</code> 補上名稱與地區名稱，再執行 <code>DisplayShippingTypeList = shippingTypeGroup</code>。</p>
-</li></ol>
+{% mermaid %}
+flowchart TD
+    START["進入 CalculateCheckoutShippingTypeAsync"]
+    EARLY{"配送明細為空且已選海外地區？"}
+    RETURN["提前返回，不重建也不寫回清單"]
+    FILTER["透過 Mapping 留下可搭配目前付款的物流"]
+    GROUP["依配送類型、地區與 Sort 組成配送群組"]
+    QUALIFY["帶入 CanDefaultSelected 並計算 IsRecommend"]
+    SPECIAL["特殊零元訂單排除不適用的後付款配送"]
+    RESTORE["依明細 ID 還原 IsSelected 並補齊漏選溫層"]
+    NAME["AssignShippingTypeNameAsync 補名稱與地區名稱"]
+    WRITE["整份賦值 DisplayShippingTypeList"]
+    START --> EARLY
+    EARLY -->|"是"| RETURN
+    EARLY -->|"否"| FILTER --> GROUP --> QUALIFY --> SPECIAL --> RESTORE --> NAME --> WRITE
+    style START fill:#F5A623,color:#fff
+    style EARLY fill:#4A90D9,color:#fff
+    style RETURN fill:#D9534F,color:#fff
+    style FILTER fill:#7B68EE,color:#fff
+    style GROUP fill:#4A90D9,color:#fff
+    style QUALIFY fill:#7B68EE,color:#fff
+    style SPECIAL fill:#7B68EE,color:#fff
+    style RESTORE fill:#7B68EE,color:#fff
+    style NAME fill:#4A90D9,color:#fff
+    style WRITE fill:#5BA85B,color:#fff
+{% endmermaid %}
 <p><strong>正常完成方法時，配送顯示清單整份賦值一次。</strong> 這裡與 <code>DisplayPayTypeList</code> 的兩次賦值不同。提前返回時，不會走到本次清單寫回。</p>
 
 </section>
 <section class="cps-shipping-part">
 <h3 id="例子：宅配-100-元，超商取貨-60-元">例子：宅配 100 元，超商取貨 60 元</h3>
 <p>假設只有常溫商品，兩種物流都能搭配目前付款、都允許預選，且沒有其他限制。上游提供宅配／本島／常溫 100 元，以及超商取貨／常溫 60 元，整理後得到：</p>
-
-<div class="cps-table cps-matrix"><table>
-<thead>
-<tr>
-<th>顯示選項</th>
-<th>包含的明細</th>
-<th>推薦</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>宅配</td>
-<td>本島常溫、100 元</td>
-<td>否</td>
-</tr>
-<tr>
-<td>超商取貨</td>
-<td>常溫、60 元</td>
-<td>是</td>
-</tr>
-</tbody></table></div>
-
-<p><strong>兩個選項都保留。</strong> 最低費用主要影響推薦與尚未選物流時的付款篩選基礎，不會只留下超商取貨。</p>
-<div class="cps-table"><table>
-<thead>
-<tr>
-<th>原本狀態</th>
-<th>後續 Pickup 在此例的處理</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>還沒有選物流</td>
-<td>預選有推薦標記的超商取貨。</td>
-</tr>
-<tr>
-<td>原本已選宅配</td>
-<td>確認宅配仍在清單中後沿用，不因超商更便宜就強制切換。</td>
-</tr>
-</tbody></table></div>
+{% mermaid %}
+flowchart TD
+    INPUT["上游提供兩筆常溫配送明細"]
+    HOME["宅配：本島常溫 100 元"]
+    STORE["超商取貨：常溫 60 元"]
+    BUILD["組成兩個 DisplayShippingTypeList 選項"]
+    KEEP["宅配與超商取貨都保留"]
+    RECOMMEND["超商取貨取得 IsRecommend"]
+    SELECTED{"目前已有有效的已選物流？"}
+    PICK["沒有已選：Pickup 預選推薦的超商取貨"]
+    EXISTING["已選宅配：確認仍可用後沿用宅配"]
+    INPUT --> HOME --> BUILD
+    INPUT --> STORE --> BUILD
+    BUILD --> KEEP
+    STORE --> RECOMMEND
+    KEEP --> SELECTED
+    RECOMMEND --> SELECTED
+    SELECTED -->|"否"| PICK
+    SELECTED -->|"是"| EXISTING
+    style INPUT fill:#F5A623,color:#fff
+    style HOME fill:#4A90D9,color:#fff
+    style STORE fill:#4A90D9,color:#fff
+    style BUILD fill:#7B68EE,color:#fff
+    style KEEP fill:#5BA85B,color:#fff
+    style RECOMMEND fill:#7B68EE,color:#fff
+    style SELECTED fill:#4A90D9,color:#fff
+    style PICK fill:#5BA85B,color:#fff
+    style EXISTING fill:#5BA85B,color:#fff
+{% endmermaid %}
+<p><strong>最低費用不會刪除較貴但仍可用的物流。</strong> 它主要影響推薦與尚未選物流時的付款篩選基礎；已選宅配仍可沿用，不會因超商較便宜就被強制切換。</p>
 
 </section>
 <section class="cps-shipping-part">
 <h3 id="可選清單，與目前選中的是兩件事">可選清單，與目前選中的是兩件事</h3>
-<div class="cps-table"><table>
-<thead>
-<tr>
-<th>欄位</th>
-<th>回答的問題</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>DisplayShippingTypeList</code></td>
-<td>目前有哪些配送方式可選？</td>
-</tr>
-<tr>
-<td><code>SelectedCheckoutShippingTypeGroup</code></td>
-<td>這台購物車目前選哪一種？</td>
-</tr>
-</tbody></table></div>
-<p>本 Processor 主要建立顯示清單，也整理物流明細的 <code>IsSelected</code>。後面的 <code>PickupShoppingCartCheckoutTypeProcessor</code> 再維護已選物流群組；後續調整明細選取與運費券結果，外層保存快取，下次重算時再載入更新。</p>
+{% mermaid %}
+flowchart LR
+    CALCULATE["本 Processor：建立可選清單並整理明細 IsSelected"]
+    DISPLAY["DisplayShippingTypeList：目前有哪些配送方式可選"]
+    OLD["原本的已選物流"]
+    PICKUP["PickupShoppingCartCheckoutTypeProcessor"]
+    SELECTED["SelectedCheckoutShippingTypeGroup：目前選哪一種"]
+    ADJUST["後續調整明細選取與運費券結果"]
+    CACHE["外層保存快取"]
+    NEXT["下一次重算載入"]
+    CALCULATE --> DISPLAY
+    DISPLAY --> PICKUP
+    OLD --> PICKUP
+    PICKUP --> SELECTED
+    SELECTED --> ADJUST --> CACHE --> NEXT --> CALCULATE
+    style CALCULATE fill:#7B68EE,color:#fff
+    style DISPLAY fill:#4A90D9,color:#fff
+    style OLD fill:#F5A623,color:#fff
+    style PICKUP fill:#7B68EE,color:#fff
+    style SELECTED fill:#5BA85B,color:#fff
+    style ADJUST fill:#555555,color:#fff
+    style CACHE fill:#555555,color:#fff
+    style NEXT fill:#F5A623,color:#fff
+{% endmermaid %}
+<p>可選清單回答「有哪些選項」，已選群組回答「現在選哪一個」。兩者由不同步驟維護，再透過快取把結果帶進下一輪重算。</p>
 
 <details class="cps-detail"><summary>保留選取狀態與特殊情境的細節</summary><ul>
 <li>還原使用舊清單中 <code>IsSelected</code> 明細的 ID。只對本次仍存在的明細還原；若某溫層完全沒選中，先取該溫層第一筆 <code>IsCheapestFee</code> 明細，沒有則取第一筆。這段補選在舊清單非空的分支內執行。</li>

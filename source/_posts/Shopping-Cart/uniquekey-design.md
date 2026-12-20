@@ -49,7 +49,6 @@ comments:
 <div class="uk-hero">
 <div class="uk-tag">CART KEY</div>
 <div class="uk-title">第一把鑰匙，找回此刻的購物車</div>
-<div class="uk-lead"><code>CartUniqueKey</code> 對應一次建立或讀取購物車時的 <code>CartEntity</code>。它不是會員永久固定的購物車編號。</div>
 </div>
 
 ### 商品如何變成購物車快照？
@@ -311,7 +310,6 @@ WebAPI Prod 的 `PayProcess.UserData.EnableRedis` 設定為 `true`。檔案實�
 {File.Path.Tmp}/PayProcess-20190918180000/PayProcess-20190918180000_{memberId}_{checkoutUniqueKey}.txt
 ```
 
-<div class="uk-note info">這些保存時間與路由來自程式碼及設定檔，尚未核對實際部署環境的 Redis 內容。</div>
 
 <!-- endtab -->
 

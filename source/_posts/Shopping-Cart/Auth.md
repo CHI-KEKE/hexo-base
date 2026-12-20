@@ -22,14 +22,63 @@ comments:
 .mint-hero .mh-desc code{background:#e9f7f2;padding:1px 6px;border-radius:5px;color:#1f7a63;}
 .mint-hero .mh-badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
 .mint-hero .mh-badge{background:#ffffff;border:1px solid #e3ede9;padding:6px 14px;border-radius:999px;font-size:.78rem;color:#5a6b70;box-shadow:0 6px 14px -8px rgba(60,120,100,.25);}
-.mint-token-row{display:flex;flex-wrap:wrap;gap:20px;margin:18px 0 28px;padding:22px 24px;background:#ffffff;border:1px solid #e3ede9;border-radius:20px;box-shadow:0 8px 20px -8px rgba(60,120,100,.14);}
-.mint-token-row .mt-item{display:flex;flex-direction:column;align-items:center;gap:8px;flex:0 0 auto;min-width:90px;}
-.mint-token-row .mt-swatch{width:52px;height:52px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05);}
-.mint-token-row .mt-swatch.mint{background:#a7e8d6;}
-.mint-token-row .mt-swatch.amber{background:#f3d9a8;}
-.mint-token-row .mt-swatch.blue{background:#bcd7f2;}
-.mint-token-row .mt-label{font-size:.8rem;font-weight:700;color:#26333a;}
-.mint-token-row .mt-code{font-family:Consolas,'SFMono-Regular',Menlo,monospace;font-size:.68rem;color:#8a9aa0;}
+.mint-section-title{margin:34px 0 16px;padding-left:14px;border-left:4px solid #3fb99a;color:#26333a;font-size:1.18rem;font-weight:800;line-height:1.5;}
+[data-theme="dark"] .mint-section-title{color:#e7efed;}
+.mint-source-map{margin:18px 0 30px;padding:26px 24px 24px;background:#fff;border:1px solid #e3ede9;border-radius:20px;box-shadow:0 8px 20px -8px rgba(60,120,100,.14);}
+.mint-source-map .msm-sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;}
+.mint-source-map .msm-source{position:relative;min-width:0;padding-bottom:28px;text-align:center;}
+.mint-source-map .msm-source::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:20px;background:#b8d9cf;transform:translateX(-50%);}
+.mint-source-map .msm-icon{display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0 auto 10px;border-radius:50%;background:#eafaf4;color:#1f7a63;font-size:1.35rem;}
+.mint-source-map .msm-source.partner .msm-icon{background:#fdf3e2;color:#a06a1f;}
+.mint-source-map .msm-source.staff .msm-icon{background:#e9f2fc;color:#2b6099;}
+.mint-source-map .msm-name{font-size:.9rem;font-weight:800;color:#26333a;line-height:1.45;}
+.mint-source-map .msm-role{margin-top:4px;font-size:.76rem;color:#718087;line-height:1.55;}
+.mint-source-map .msm-rail{position:relative;width:66.666%;height:28px;margin:0 auto;border-top:2px solid #b8d9cf;}
+.mint-source-map .msm-rail::before{content:"";position:absolute;left:50%;top:-2px;width:2px;height:20px;background:#b8d9cf;transform:translateX(-50%);}
+.mint-source-map .msm-rail::after{content:"";position:absolute;left:50%;top:14px;width:9px;height:9px;border-right:2px solid #3fb99a;border-bottom:2px solid #3fb99a;transform:translateX(-50%) rotate(45deg);}
+.mint-source-map .msm-api{width:min(100%,360px);margin:0 auto;padding:15px 20px;border:2px solid #3fb99a;border-radius:14px;background:#effaf6;text-align:center;}
+.mint-source-map .msm-api-label{font-size:.72rem;font-weight:800;letter-spacing:.1em;color:#1f7a63;text-transform:uppercase;}
+.mint-source-map .msm-api-name{margin-top:3px;font-size:1rem;font-weight:800;color:#26333a;}
+.mint-source-map .msm-caption{margin:14px 0 0;text-align:center;font-size:.8rem;line-height:1.65;color:#718087;}
+.mint-validation-map{margin:16px 0 18px;padding:24px;background:#f8fbfa;border:1px solid #e3ede9;border-radius:20px;}
+.mint-validation-map .mvm-layer{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:center;padding:20px;background:#fff;border:1px solid #dcebe6;border-radius:16px;}
+.mint-validation-map .mvm-layer.business{border-color:#eadcbf;background:#fffdf8;}
+.mint-validation-map .mvm-layer-label{font-size:.76rem;font-weight:800;letter-spacing:.08em;color:#1f7a63;line-height:1.5;}
+.mint-validation-map .mvm-layer-label span{display:block;margin-top:4px;font-size:.7rem;font-weight:600;letter-spacing:0;color:#718087;}
+.mint-validation-map .mvm-flow{display:flex;align-items:center;gap:12px;min-width:0;}
+.mint-validation-map .mvm-check{flex:1;min-width:0;padding:13px 16px;border-left:4px solid #3fb99a;background:#eef9f5;}
+.mint-validation-map .mvm-check.authorization{border-left-color:#7fb0e0;background:#eef5fc;}
+.mint-validation-map .mvm-check.business-rule{border-left-color:#e8b563;background:#fdf6e8;}
+.mint-validation-map .mvm-check-name{font-size:.88rem;font-weight:800;color:#26333a;}
+.mint-validation-map .mvm-check-desc{margin-top:4px;font-size:.76rem;line-height:1.6;color:#627278;}
+.mint-validation-map .mvm-arrow{flex:none;color:#8fb9ad;font-size:1.15rem;font-weight:900;}
+.mint-validation-map .mvm-transition{position:relative;height:54px;text-align:center;color:#718087;font-size:.72rem;line-height:54px;}
+.mint-validation-map .mvm-transition::before{content:"";position:absolute;left:50%;top:0;width:2px;height:38px;background:#b8d9cf;transform:translateX(-50%);}
+.mint-validation-map .mvm-transition::after{content:"";position:absolute;left:50%;top:31px;width:9px;height:9px;border-right:2px solid #3fb99a;border-bottom:2px solid #3fb99a;transform:translateX(-50%) rotate(45deg);}
+.mint-validation-map .mvm-transition span{position:relative;z-index:1;padding:3px 10px;background:#f8fbfa;}
+.mint-validation-map .mvm-summary{margin:14px 0 0;text-align:center;font-size:.8rem;line-height:1.65;color:#5a6b70;}
+@media (max-width:640px){
+.mint-hero{padding:28px 24px;}
+.mint-hero .mh-desc{max-width:100%;}
+.mint-source-map{display:grid;grid-template-columns:minmax(0,1fr) 24px 116px;align-items:center;padding:22px 18px;}
+.mint-source-map .msm-sources{position:relative;grid-column:1;grid-row:1;grid-template-columns:1fr;gap:4px;}
+.mint-source-map .msm-sources::after{content:"";position:absolute;top:34px;right:0;bottom:34px;width:2px;background:#b8d9cf;}
+.mint-source-map .msm-source{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;padding:10px 22px 10px 0;text-align:left;}
+.mint-source-map .msm-source::after{left:auto;right:0;top:50%;bottom:auto;width:22px;height:2px;transform:translateY(-50%);}
+.mint-source-map .msm-icon{grid-row:1 / span 2;margin:0;}
+.mint-source-map .msm-role{margin-top:2px;}
+.mint-source-map .msm-rail{grid-column:2;grid-row:1;width:100%;height:2px;margin:0;border-top:0;background:#b8d9cf;}
+.mint-source-map .msm-rail::before{display:none;}
+.mint-source-map .msm-rail::after{left:auto;right:2px;top:-4px;transform:rotate(-45deg);}
+.mint-source-map .msm-api{grid-column:3;grid-row:1;width:auto;margin:0;padding:14px 8px;}
+.mint-source-map .msm-api-name code{white-space:nowrap;font-size:.82rem;}
+.mint-source-map .msm-caption{grid-column:1 / -1;grid-row:2;}
+.mint-validation-map{padding:16px;}
+.mint-validation-map .mvm-layer{grid-template-columns:1fr;gap:12px;padding:16px;}
+.mint-validation-map .mvm-flow{align-items:stretch;flex-direction:column;}
+.mint-validation-map .mvm-arrow{transform:rotate(90deg);text-align:center;line-height:1;}
+.mint-validation-map .mvm-transition span{font-size:.68rem;}
+}
 .mint-card-grid{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0 26px;}
 .mint-card-grid .mc-card{flex:1 1 220px;background:#ffffff;border:1px solid #e3ede9;border-radius:20px;padding:20px 20px 22px;box-shadow:0 8px 20px -8px rgba(60,120,100,.18);}
 .mint-card-grid .mc-badge{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#eafaf4;color:#1f7a63;font-weight:800;font-size:.85rem;margin-bottom:10px;}
@@ -69,7 +118,7 @@ comments:
 <div class="mint-hero">
 <div class="mh-tag">情境說明</div>
 <div class="mh-title">建立購物車這支 API，其實同時服務三種不同的呼叫者</div>
-<div class="mh-desc">同一支負責建立購物車的 <code>carts/create</code>，可能是消費者用瀏覽器登入後直接呼叫，也可能是合作夥伴系統代替消費者下單，還可能是門市店員在幫客人代客下單。這三種來源的身份驗證方式完全不一樣，這篇要拆解 Shopping 服務怎麼判斷每一次請求究竟屬於哪一種身份，驗證通過之後又還會做哪些「這個人可不可以做這件事」的檢查。</div>
+<div class="mh-desc">三種呼叫端都會進入同一支 <code>carts/create</code>，但各自帶著不同的身份憑證。Shopping 服務必須先辨認請求來源，再判斷這次操作能不能放行。</div>
 <div class="mh-badges">
 <span class="mh-badge">carts/create</span>
 <span class="mh-badge">身份驗證</span>
@@ -77,30 +126,65 @@ comments:
 </div>
 </div>
 
-<p>先說結論，整支 API 的驗證其實分成兩個完全不同層級，發生的位置與檢查的問題都不一樣，混在一起看容易誤解成同一套機制。</p>
-
-<div class="mint-token-row">
-<div class="mt-item"><div class="mt-swatch mint"></div><div class="mt-label">身份驗證</div><div class="mt-code">Authentication</div></div>
-<div class="mt-item"><div class="mt-swatch amber"></div><div class="mt-label">授權判斷</div><div class="mt-code">Authorization</div></div>
-<div class="mt-item"><div class="mt-swatch blue"></div><div class="mt-label">業務資格檢查</div><div class="mt-code">CartService</div></div>
+<div class="mint-source-map" role="img" aria-label="一般消費者、合作夥伴系統與門市店員三種呼叫端都會呼叫 carts/create API">
+<div class="msm-sources">
+<div class="msm-source consumer">
+<div class="msm-icon">👤</div>
+<div class="msm-name">一般消費者</div>
+<div class="msm-role">瀏覽器登入後直接建立購物車</div>
+</div>
+<div class="msm-source partner">
+<div class="msm-icon">⚙️</div>
+<div class="msm-name">合作夥伴系統</div>
+<div class="msm-role">代表消費者呼叫 Shopping 服務</div>
+</div>
+<div class="msm-source staff">
+<div class="msm-icon">🏬</div>
+<div class="msm-name">門市店員</div>
+<div class="msm-role">替現場客人執行代客下單</div>
+</div>
+</div>
+<div class="msm-rail"></div>
+<div class="msm-api">
+<div class="msm-api-label">共同入口</div>
+<div class="msm-api-name"><code>carts/create</code></div>
+</div>
+<p class="msm-caption">呼叫目標相同，身份來源與驗證方式不同。</p>
 </div>
 
-<div class="mint-card-grid">
-<div class="mc-card">
-<div class="mc-badge">1</div>
-<div class="mc-title">第一層：身份驗證與授權</div>
-<div class="mc-desc">發生在 <code>CartsController.Create</code> 方法執行之前，由 ASP.NET Core 的驗證管線處理，確認這次請求是誰打的，回答的是身份問題。</div>
+<h3 class="mint-section-title">整支 API 的驗證其實分成兩個完全不同層級</h3>
+
+<div class="mint-validation-map" role="img" aria-label="API 驗證分成兩個層級，第一層包含身份驗證與授權判斷，第二層是業務資格檢查">
+<div class="mvm-layer">
+<div class="mvm-layer-label">第一層<span>ASP.NET Core 驗證管線</span></div>
+<div class="mvm-flow">
+<div class="mvm-check">
+<div class="mvm-check-name">身份驗證</div>
+<div class="mvm-check-desc">辨認這次請求是誰發出的</div>
 </div>
-<div class="mc-card amber">
-<div class="mc-badge">2</div>
-<div class="mc-title">第二層：業務層資格檢查</div>
-<div class="mc-desc">發生在 <code>CartService.CartCreateAsync</code> 方法內部，是手動寫在程式碼裡的呼叫，確認這個已登入的會員這次操作允不允許，回答的是資格問題，不是身份問題。</div>
+<div class="mvm-arrow">→</div>
+<div class="mvm-check authorization">
+<div class="mvm-check-name">授權判斷</div>
+<div class="mvm-check-desc">確認登入 Claim 是否齊全</div>
 </div>
+</div>
+</div>
+<div class="mvm-transition"><span>通過後進入 <code>CartsController.Create</code></span></div>
+<div class="mvm-layer business">
+<div class="mvm-layer-label">第二層<span><code>CartService.CartCreateAsync</code></span></div>
+<div class="mvm-flow">
+<div class="mvm-check business-rule">
+<div class="mvm-check-name">業務資格檢查</div>
+<div class="mvm-check-desc">依限流、會員黑名單等規則判斷這次操作能不能執行</div>
+</div>
+</div>
+</div>
+<p class="mvm-summary">第一層確認會員身分，第二層判斷這次操作是否允許。</p>
 </div>
 
 <div class="mint-callout info">
 <span class="mc-icon">💡</span>
-<p><strong>白話理解：</strong>一個會員完全可能通過第一層身份驗證，他確實是這個帳號本人，卻在第二層被業務規則擋下來，例如這個會員在商店黑名單裡，或短時間內呼叫太多次觸發限流。這兩層各自獨立，任何一層擋下都會讓整支 API 失敗，但失敗的原因與回應方式不一樣。</p>
+<p>因此，一個會員完全可能通過第一層身份驗證，表示會員身分通過，但後續仍在第二層被業務規則擋下，例如商店黑名單會員，或短時間內呼叫太多次而觸發限流。</p>
 </div>
 
 

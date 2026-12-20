@@ -2,8 +2,8 @@
 title: Stripe Apple Pay：憑證、金鑰與付款全貌
 date: 2026-09-24 14:10:00
 categories: Payment
-top_img: 
-cover : 
+top_img: https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/pay/applepay.png
+cover : https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/pay/applepay.png
 toc:
 toc_number:
 comments :
@@ -93,6 +93,7 @@ tags:
 @media(max-width:760px){.sap-cert-checks{grid-template-columns:1fr}}
 @media(max-width:760px){ #stripe_applepay-5 table{min-width:580px}#stripe_applepay-5 th:first-child,#stripe_applepay-5 td:first-child{white-space:nowrap}}
 .sap-payment-sequence svg{min-width:660px}
+.sap-certificate-flow svg{min-width:620px}
 #stripe_applepay-6 table{table-layout:fixed;width:100%}
 #stripe_applepay-6 td code{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:760px){ #stripe_applepay-6 table{min-width:580px}}
@@ -185,7 +186,7 @@ tags:
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     merchant["Apple Merchant ID"] -->|指定給| app["iOS App"]
     merchant -->|關聯| certificate["Apple Pay 付款處理憑證"]
@@ -196,7 +197,7 @@ flowchart TB
     classDef stripeStyle fill:#eeecff,stroke:#635bff,color:#342d80,stroke-width:2px
     class merchant,app,certificate apple
     class csr,stripe stripeStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -208,7 +209,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     shop["ShopDefault + ShopSecret"] --> config["GetMobileAppSettings"]
     config -->|pk_test_ 或 pk_live_| app["App + Stripe SDK"]
@@ -222,7 +223,7 @@ flowchart TB
     class shop,config,serverKey setting
     class app application
     class middleware,stripe service
-```
+{% endmermaid %}
 
 </div>
 
@@ -231,9 +232,9 @@ flowchart TB
 <div class="sap-section">名詞釐清</div>
 
 <div class="sap-roles">
-<div class="sap-role"><strong>Apple Merchant ID</strong><p>App 使用這個 ID 啟用 Apple Pay，指定收款商家；同一個 Merchant ID 可以供多個 App 使用。</p></div>
-<div class="sap-role"><strong>憑證中的公鑰</strong><p>Apple 用公鑰加密付款資料，Stripe 用對應的私鑰解密並處理。</p></div>
-<div class="sap-role"><strong>Stripe publishable key</strong><p>App 初始化 Stripe SDK。</p></div>
+<div class="sap-role"><strong>Apple Merchant ID</strong><p>在 Apple Developer 建立，並加入 iOS App 的 Apple Pay capability。同一個 Merchant ID 可以供多個 App 使用。</p></div>
+<div class="sap-role"><strong>憑證中的公鑰</strong><p>Stripe 的 CSR 將公鑰交給 Apple，Apple 將它放進付款處理憑證。Apple Pay 用公鑰加密付款資料，Stripe 用對應的私鑰解密並處理。</p></div>
+<div class="sap-role"><strong>Stripe publishable key</strong><p>由 Stripe 帳戶提供，用於初始化 App 的 Stripe SDK。<code>pk_test_</code> 對應 Test 模式，<code>pk_live_</code> 對應 Live 模式。</p></div>
 </div>
 
 
@@ -249,7 +250,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     pair["Stripe 產生一組公私鑰"] -->|公鑰| csr["公鑰放入 CSR"]
     pair -->|私鑰| privateKey["Stripe 保管私鑰"]
@@ -259,7 +260,7 @@ flowchart TB
     classDef appleStyle fill:#eff3fa,stroke:#56729b,color:#243b5a,stroke-width:2px
     class pair,csr,privateKey stripeStyle
     class certificate appleStyle
-```
+{% endmermaid %}
 
 </div>
 
@@ -302,7 +303,7 @@ flowchart TB
 
 <div class="sap-diagram">
 
-```mermaid
+{% mermaid %}
 flowchart TB
     csr["Stripe：下載新 CSR"] -->|新 CSR| certificate["Apple：簽發並下載新憑證"]
     certificate -->|.cer| upload["Stripe：上傳新憑證，保留舊憑證"]
@@ -316,13 +317,34 @@ flowchart TB
     class csr,upload stripeStyle
     class certificate,activate,encrypt appleStyle
     class verify checkStyle
-```
+{% endmermaid %}
 
 </div>
 
 <p class="sap-caption">每次更新使用新的 CSR。憑證更新完成後，App 版本維持原樣。</p>
 
 有效期依據 [Apple 付款處理憑證說明](https://developer.apple.com/help/account/capabilities/configure-apple-pay)；切換順序與驗證方式依據 [Stripe 憑證更新建議](https://docs.stripe.com/apple-pay/best-practices#apple-pay-certificate-renewal)。
+
+<div class="sap-section">直接整合 Apple Pay on the Web</div>
+
+<p class="sap-lead">網站直接整合 Apple Pay 時，網站後端或負責商家驗證的一方產生 CSR 並保管私鑰。Apple 核發的 <code>Apple Pay Merchant Identity Certificate</code> 會安裝到網站後端，用於向 Apple 取得付款工作階段。</p>
+
+<div class="sap-diagram sap-certificate-flow">
+
+{% mermaid %}
+flowchart LR
+    webCsr["網站後端或維運方產生 CSR 與私鑰"] -->|"上傳 CSR"| appleIdentity["Apple Developer 核發商家身分憑證"]
+    appleIdentity -->|"下載 .cer 並安裝"| webServer["網站後端搭配私鑰向 Apple 驗證商家身分"]
+
+    classDef appleStyle fill:#eff3fa,stroke:#56729b,color:#243b5a,stroke-width:2px
+    classDef neutralStyle fill:#f2f4f7,stroke:#758096,color:#344054,stroke-width:2px
+    class appleIdentity appleStyle
+    class webCsr,webServer neutralStyle
+{% endmermaid %}
+
+</div>
+
+設定方式見 [Apple Pay on the Web](https://developer.apple.com/help/account/capabilities/configure-apple-pay-on-the-web)。
 
 <!-- endtab -->
 

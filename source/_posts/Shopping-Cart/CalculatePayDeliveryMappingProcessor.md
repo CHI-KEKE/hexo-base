@@ -60,6 +60,9 @@ comments: true
 #article-container .pdm-detail summary:focus-visible{outline:2px solid #12a594;outline-offset:5px;}
 #article-container .pdm-summary{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0;}
 #article-container .pdm-summary>div{padding:18px;background:var(--card);border:1px solid var(--line);border-top:3px solid #12a594;border-radius:12px;}
+#article-container .pdm-illustration{margin:20px 0;}
+#article-container .pdm-illustration img{display:block;width:100%;height:auto;margin:0 auto;border-radius:12px;}
+#article-container .pdm-illustration figcaption{margin-top:10px;}
 #article-container .pdm-caption{font-size:.85rem;color:var(--sub);}
 [data-theme="dark"] #article-container .pdm-diagram{background:#202631;border-color:#405066;}
 [data-theme="dark"] #article-container .pdm-matrix tr>:nth-child(2){background:#213e37;color:#b8eadb;}
@@ -68,7 +71,7 @@ comments: true
 <div class="pdm-paper">
 <div class="pdm-hero">
 <div class="pdm-eyebrow">商品一起結帳，選項一起檢查</div>
-<h2>處理什麼問題？</h2>
+<h2>用途</h2>
 <p>多件商品放進同一台購物車，付款與配送方式必須符合每件商品的限制。</p>
 <p><code>CalculatePayDeliveryMappingProcessor</code> 找出共同支援的選項，再排除無法合法配對的金物流。</p>
 </div>
@@ -144,6 +147,10 @@ classDef stop fill:#fff1f2,stroke:#b42332,color:#852332
 <div class="pdm-paper">
 <h2>內部資料處理</h2>
 <p>Processor 呼叫 <code>PayShippingMappingService.CalculatePayDeliveryMapping</code>，讀取資料、計算交集，再寫回購物車。</p>
+<figure class="pdm-illustration">
+<img src="https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/data-source.png" alt="結帳規則的兩大資料來源：商品金物流基準與全域合法配對設定" loading="lazy" decoding="async">
+<figcaption class="pdm-caption">商品設定回答「各商品支援什麼」，全域 Mapping 回答「哪些金物流能搭配」。圖中 Dictionary 名稱為簡寫，完整欄位見下方來源表；快取未命中會查資料庫，取得的全域 Mapping 仍為空時才拋出 CartCacheExpired。</figcaption>
+</figure>
 <div class="pdm-diagram pdm-full" tabindex="0" role="region" aria-label="完整資料處理架構">
 
 {% mermaid %}
@@ -491,11 +498,19 @@ flowchart TB
 
 </div>
 <h3>第一層：同溫層商品要有相同物流 Id 與地區</h3>
+<figure class="pdm-illustration">
+<img src="https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/same-temp-level.png" alt="同溫層先整理合併物流，再依物流 Id 與配送地區取交集，範例保留宅配 101" loading="lazy" decoding="async">
+<figcaption class="pdm-caption">同溫層比對物流 Id 與配送地區。圖中「子 Id 替換為主要 Id」為概念簡化；實際需確認 MergeShippingTypeId 指向的 Id 也存在，再由 MergeDeliveryType 整理，具體方向見本節「合併物流」範例。</figcaption>
+</figure>
 <div class="pdm-table"><table><thead><tr><th>常溫商品／地區 1</th><th>宅配 #101</th><th>超取付款 #201</th></tr></thead><tbody><tr><td>咖啡豆 A</td><td>✓</td><td>✓</td></tr>
 <tr><td>馬克杯 B</td><td>✓</td><td>×</td></tr>
 <tr><td>常溫交集</td><td><strong>保留 #101</strong></td><td>移除 #201</td></tr></tbody></table></div>
 <p><code>GetSalePageGroupDeliveryType</code> 在整理合併物流後，以 <code>Id + ShippingAreaId</code> 分組，保留筆數等於該溫層商品筆數的組合，並取各組第一筆明細。即使配送名稱都叫宅配，Id 或地區不同也不直接視為相同。</p>
 <h3>第二層：跨溫層改比配送類型與地區</h3>
+<figure class="pdm-illustration">
+<img src="https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/diff-temp-level.png" alt="常溫宅配 101 與冷凍宅配 301 的配送類型及地區相同，因此保留各自明細" loading="lazy" decoding="async">
+<figcaption class="pdm-caption">跨溫層改比配送類型與地區：常溫 #101 與冷凍 #301 可以同時保留，不必使用相同物流 Id，也不代表合併成同一包裹。</figcaption>
+</figure>
 <div class="pdm-table"><table><thead><tr><th>溫層內交集結果</th><th>物流 Id</th><th>配送類型</th><th>地區</th><th>跨溫層結果</th></tr></thead><tbody><tr><td>常溫</td><td>#101</td><td>宅配</td><td>1</td><td>保留</td></tr>
 <tr><td>冷凍</td><td>#301</td><td>宅配</td><td>1</td><td>保留</td></tr>
 <tr><td>冷凍</td><td>#302</td><td>宅配</td><td>2</td><td>移除，常溫沒有地區 2</td></tr></tbody></table></div>
@@ -512,6 +527,11 @@ flowchart TB
 <tr><td>同一設定</td><td>#1、#3</td><td>#3</td></tr>
 <tr><td>同一設定</td><td>#1、#2</td><td>#3、#2</td></tr></tbody></table></div><p>以上條件成立時，#1 或 #3 都會被整理成合併設定 #3，再進行同溫層交集。這是本方法的比較用清單，不是單純忽略物流 Id。</p>
 </details>
+<h3>交集後的限制：優惠碼與黑名單</h3>
+<figure class="pdm-illustration">
+<img src="https://pub-d7e550ef212547d888a6e01348459946.r2.dev/ecom/shoppingcart/CalculatePayDeliveryMappingProcessor/promocode-blacklist.png" alt="優惠碼指定金流與黑名單限制的整理：有金流交集才縮減，特定折抵方式另有限制物流" loading="lazy" decoding="async">
+<figcaption class="pdm-caption">左側是第 05 頁的金流規則：優惠碼指定金流與候選有交集時才縮減。右側是本節的物流限制：依特定折抵方式及黑名單條件移除不適用配送類型，兩者作用於不同清單。</figcaption>
+</figure>
 <details class="pdm-detail"><summary>交集後的物流限制：優惠碼與黑名單</summary>
 <div class="pdm-table"><table><thead><tr><th>來源／條件</th><th>處理</th></tr></thead><tbody><tr><td><code>PromoCodeDispatch.PromoCodeInfo.PaymentTypes</code> 指定 <code>StoreCredit</code>、<code>GiftCard</code> 或 <code>HamiPoint</code></td><td>從該付款方式對應的 <code>DeferredPaymentShippingProfileTypeDefList</code> 找出不適用配送類型並移除；其他付款類型跳過此分支。</td></tr>
 <tr><td><code>BlacklistMemberAllowedPayProfileList</code> 非 null，且包含上述折抵方式</td><td>從對應的不適用配送類型清單，扣除允許清單中也存在的值，再移除剩下的配送類型。不是把所有後付款物流一律移除。</td></tr></tbody></table></div><p>對應限制清單分別定義於 <code>CalculateCheckoutStoreCreditProcessor</code>、<code>GiftCardSelectionHandler</code> 與 <code>CheckoutHamiPointCalculator</code>。判斷逐項執行，符合多項時會連續過濾。配送類型為空白的項目在這兩段過濾中保留。</p>
