@@ -94,7 +94,18 @@ tags:
 .srf .risk-num li{counter-increment:risknum;position:relative;padding:12px 16px 12px 48px;margin-bottom:10px;background:#1b2038;border:1px solid #2a3153;border-radius:12px;color:#a6acc9!important;}
 .srf .risk-num li::before{content:counter(risknum);position:absolute;left:12px;top:12px;width:24px;height:24px;border-radius:50%;background:#ff6b6b;color:#fff!important;font-size:.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;}
 .srf footer{text-align:center;padding:30px 5vw 6px;color:#a6acc9!important;font-size:.82rem;border-top:1px solid #2a3153;margin-top:8px;}
-@media (max-width:680px){.srf .srf-summary-grid{grid-template-columns:1fr;}}
+.srf .srf-diagram{max-width:100%;overflow-x:auto;overflow-y:hidden;}
+.srf .srf-diagram:not(.sequence) svg .flowchart-link{stroke:#a5b4d4!important;}
+.srf .srf-diagram:not(.sequence) svg .arrowMarkerPath{fill:#a5b4d4!important;stroke:#a5b4d4!important;}
+.srf .srf-diagram.sequence{background:#f8faff;border:1px solid #cbd5e8;border-radius:12px;padding:16px;margin:14px 0 22px;}
+.srf .srf-diagram.sequence>svg{width:100%!important;max-width:none!important;}
+.srf .srf-diagram.sequence svg text.messageText,.srf .srf-diagram.sequence svg text.loopText,.srf .srf-diagram.sequence svg text.labelText{fill:#1f2020!important;}
+.srf .srf-diagram.sequence svg rect.actor{fill:#253047!important;stroke:#52688e!important;}
+.srf .srf-diagram.sequence svg text.actor{fill:#fff!important;}
+.srf .srf-diagram.sequence svg .messageLine0,.srf .srf-diagram.sequence svg .messageLine1{stroke:#253047!important;}
+.srf .srf-diagram.sequence svg marker path{fill:#253047!important;stroke:#253047!important;}
+.srf .srf-diagram.sequence svg .labelBox{fill:#e7edfa!important;stroke:#6b7d9c!important;}
+@media (max-width:680px){.srf .srf-summary-grid{grid-template-columns:1fr;}.srf .srf-diagram>svg{min-width:480px;max-width:none!important;}.srf .srf-diagram.sequence>svg{min-width:640px;}}
 </style>
 
 <div class="srf">
@@ -115,25 +126,60 @@ tags:
 <h2>架構總覽</h2>
 </div>
 
+<div class="srf-diagram" role="img" aria-label="WebStore 取消申請後由 ERPDB 取消子單與 ERP 取消退款服務建立 RefundRequest；SCM API V2 退貨結案由 ERPDB 退貨子單與退貨結案服務建立 RefundRequest。兩路匯入 ERPDB 退款單，再經 NMQ 退款派送、Stripe 通道服務與 PaymentMiddleware 的 StripePlugin 呼叫 Stripe。">
+```mermaid
+flowchart TD
+    A[WebStore CancelRequestV2Controller.CreateRequest] --> B[ERPDB.dbo.CancelOrderSlave]
+    B --> C[ERP ThirdPartyRefundRequestService]
+    D[SCM API V2 ReturnGoodsOrderController.Finish] --> E[ERPDB.dbo.ReturnGoodsOrderSlave]
+    E --> F[SCM ReturnGoodsOrderFinishService]
+    C --> G[ERPDB.dbo.RefundRequest]
+    F --> G
+    G --> H[NMQ PaymentMiddleWareRefundRequestGrouping]
+    H --> I[ERP PaymentMiddleWareRefundRequestService<br/>建立 Stripe RefundRequestFinish 任務]
+    I --> M[NMQ Stripe RefundRequestFinish Job]
+    M --> N[ERP StripePayChannelService]
+    N --> J[PaymentMiddleware StripePlugin.Refund]
+    J --> K[Stripe API]
+    K --> L[回寫 ERPDB.dbo.RefundRequest]
+```
+</div>
+
+<h3>畫面／API、資料表與處理服務</h3>
+<table>
+<thead><tr><th>圖中名稱</th><th>實際位置</th><th>在退款鏈路中的作用</th></tr></thead>
+<tbody>
+<tr><td>取消申請入口</td><td>WebStore WebAPI <code>CancelRequestV2Controller.CreateRequest</code></td><td>接收前台取消申請；它不是 <code>CancelOrderSlave</code> 資料表。取消流程後續寫入 ERPDB 取消子單；這裡不推定唯一的前台頁面。</td></tr>
+<tr><td>取消子單</td><td><code>ERPDB.dbo.CancelOrderSlave</code></td><td>儲存本次取消數量、價格、折扣及補收金額；<code>ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow</code> 讀取它來建立退款單。</td></tr>
+<tr><td>退貨結案入口／退貨子單</td><td>SCM API V2 <code>POST /ReturnGoodsOrder/Finish</code>；<code>ERPDB.dbo.ReturnGoodsOrderSlave</code></td><td><code>ReturnGoodsOrderFinishService</code> 在退貨結案時依退貨子單建立退款單；不能把它寫成取消服務的輸入。</td></tr>
+<tr><td>退款單</td><td><code>ERPDB.dbo.RefundRequest</code></td><td><code>RefundRequest_SourceDef</code> 與 <code>RefundRequest_SourceId</code> 指出來源；<code>RefundRequest_Amount</code>、狀態及交易序號供派送與回寫。</td></tr>
+<tr><td>分群與 Stripe 欄位</td><td>NMQ <code>PaymentMiddleWareRefundRequestGrouping</code>；ERP/BLV2 <code>PaymentMiddleWareRefundRequestService</code>、<code>StripePayChannelService</code></td><td>分群 Job 呼叫前者讀取待處理退款單，按付款方式建立 <code>*RefundRequestFinish</code> 任務；完成 Job 執行退款時由後者組裝 <code>payment_flow</code>、<code>stripe_account</code> 等欄位。</td></tr>
+<tr><td>實際金流呼叫</td><td>PaymentMiddleware <code>StripePlugin.Refund</code></td><td>PaymentMiddleware 接到 ERP 的 <code>/Refund/...</code> 請求後，由 Stripe plugin 呼叫 Stripe；不是 ERP 直接呼叫 Stripe。</td></tr>
+</tbody>
+</table>
+
+<p>WebStore 接收取消申請後，還有其他處理步驟才會產生 <code>CancelOrderSlave</code>。圖中的連線省略了這些步驟。</p>
+<p>退款完成後，後續服務各有用途：</p>
+<ul>
+<li>退款通知由 SQL Server Agent 定期建立 <code>SendTemplateMail</code> 任務，再由 NMQ 執行寄送。</li>
+<li><code>StripeExpenseOrderReportExportService</code>：讀取 ERP 帳務資料，產出費用報表。</li>
+<li><code>StripePayoutReconciliationReportExportService</code>：向 Stripe 取得 Payout 對帳報表。</li>
+</ul>
 
 <h3>各層職責</h3>
 <table>
 <thead><tr><th>層級</th><th>檔案</th><th>職責</th></tr></thead>
 <tbody>
-<tr><td>退款單產生</td><td class="srf-file-path">ThirdPartyRefundRequestService / RefundRequestService</td><td>依取消單/退貨單計算退款金額，建立 <code>RefundRequest</code></td></tr>
+<tr><td>取消退款單產生</td><td class="srf-file-path">ThirdPartyRefundRequestService / RefundRequestService</td><td>依 ERPDB <code>CancelOrderSlave</code> 建立 <code>RefundRequest</code>；不是退貨結案服務</td></tr>
+<tr><td>退貨退款單產生</td><td class="srf-file-path">SCMAPIV2 ReturnGoodsOrderFinishService</td><td>退貨結案時依 ERPDB <code>ReturnGoodsOrderSlave</code> 建立 <code>RefundRequest</code></td></tr>
 <tr><td>退款派送骨架</td><td class="srf-file-path">AbstractPayChannelService</td><td>定義各金流共通的 Header 組裝、ExtendInfo 抽象方法</td></tr>
 <tr><td>Stripe 專屬邏輯</td><td class="srf-file-path">StripePayChannelService</td><td>組裝 <code>application_fee_amount</code>、<code>payment_flow</code>、<code>stripe_account</code>、Stripe API Key Header</td></tr>
 <tr><td>中介呼叫</td><td class="srf-file-path">PaymentMiddleWareRefundRequestService</td><td>呼叫 PaymentMiddleware、回寫退款單狀態、觸發後續任務</td></tr>
 <tr><td>費用轉費用單</td><td class="srf-file-path">PaymentProcessingFeeExpenseOrderSlaveCreateEntityFactory</td><td>手續費轉為 <code>ExpenseOrderSlave</code></td></tr>
 <tr><td>對帳報表</td><td class="srf-file-path">StripeExpenseOrderReportExportService 等</td><td>呈現退款/手續費彙總、下載 Stripe Payout 對帳報告</td></tr>
-<tr><td>通知</td><td class="srf-file-path">RefundRequestFinishV2MailService</td><td>退款完成寄信通知</td></tr>
+<tr><td>通知</td><td><code>Batch_ERPDB_RefundRequestAndGoodsFinishMail</code>、NMQ <code>SendTemplateMail</code></td><td>SQL Server Agent 掃描已完成的退款單並建立通知任務。NMQ 呼叫 <code>RefundRequestFinishV2MailService</code> 準備信件後寄送。</td></tr>
 </tbody>
 </table>
-
-<div class="srf-callout info">
-<span class="srf-icon">💡</span>
-<p>接下來會依序展開三種退款情境（部分退款、補收單、Application Fee），再談運費規則、狀態機、對帳報表與 Email 通知這幾塊周邊機制。</p>
-</div>
 
 </section>
 
@@ -146,7 +192,7 @@ tags:
 
 
 
-<!-- tab 情境A：部分退款-->
+<!-- tab 情境A：部分退款金額-->
 
 
 
@@ -155,23 +201,45 @@ tags:
 
 <section id="srf-2">
 <div class="srf-section-head ok">
-<div class="srf-chip">02</div>
-<h2><span class="srf-tag ok">情境 A</span> 部分退款（Partial Refund）</h2>
+<div class="srf-chip">02A</div>
+<h2><span class="srf-tag ok">情境 A</span> 部分退款金額</h2>
 </div>
 
-<p>最基本的退款情境：消費者取消或退貨其中一部分商品，系統要算出「這一部分」該退多少錢。觸發來源分兩種——<b>取消子單（CancelOrderSlave）</b>與<b>退貨子單（ReturnGoodsOrderSlave）</b>，分別對應 <code>RefundRequestService.InsertRefundRequestByCancelOrderSlave</code> 與 <code>ThirdPartyRefundRequestService</code>。</p>
+<div class="srf-diagram" role="img" aria-label="取消子單的數量與折扣、補收單金額及其他付款方式分攤共同決定 Stripe 應退金額。金額為零時，取消流程直接完成退款單。">
+```mermaid
+flowchart TD
+    A[ERPDB.dbo.SalesOrderSlave<br/>原購買數量與折扣] --> C[ERP RefundRequestService.InsertRefundRequestByCancelOrderSlave<br/>比對取消數量與折扣]
+    B[ERPDB.dbo.CancelOrderSlave<br/>本次取消數量與補收金額] --> C
+    B --> D[ERP ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow<br/>計入補收金額]
+    C --> E[本次取消退款額]
+    D --> E
+    E --> F[有其他付款方式時扣除其分攤<br/>得到 Stripe 應退金額]
+    F -->|第三方取消路徑金額為 0| G[ERPDB.dbo.RefundRequest<br/>直接 Finish]
+    F -->|待送出| H[ERPDB.dbo.RefundRequest<br/>待派送]
+```
+</div>
 
-<h3>退款金額怎麼算</h3>
-<p>單一取消子單（無多付款方式攤提）</p>
+<p>消費者只取消或退回部分商品時，系統需要算出這次應退的金額。以下先處理取消子單的金額。</p>
+<ul>
+<li><b>取消子單：</b><code>ERPDB.dbo.CancelOrderSlave</code></li>
+<li><b>退貨子單：</b><code>ERPDB.dbo.ReturnGoodsOrderSlave</code></li>
+</ul>
+<p>取消退款由 ERP/BLV2 的 <code>RefundRequestService.InsertRefundRequestByCancelOrderSlave</code> 或 <code>ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow</code> 處理。退貨結案由 SCM API V2 的 <code>ReturnGoodsOrderFinishService</code> 建立退款單。</p>
+
+<h3>取消子單如何計算取消的總數量與金額(考慮折扣)</h3>
+<p>以下公式處理單一取消子單，且沒有多付款方式攤提。</p>
 <pre class="srf-pre" data-lang="C#"><span class="type">canceledQty</span> = isCancelAllQty ? SalesOrderSlave_Qty : CancelOrderSlave_Qty
 <span class="type">amount</span> = (SalesOrderSlave_Price × canceledQty) + totalDiscount</pre>
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
-<p>「單一取消子單」的計算單位是什麼？ 對應 <code>RefundRequestService.InsertRefundRequestByCancelOrderSlave(tradesOrderSlaveId, ...)</code>，這個方法每次只處理一個 OrderSlave（銷售子單，即訂單中的一個商品項目行），而不是以數量或整張訂單為單位。</p>
+<p><code>RefundRequestService.InsertRefundRequestByCancelOrderSlave(tradesOrderSlaveId, ...)</code> 每次處理一筆銷售子單，也就是訂單中的一個商品項目行。</p>
 </div>
 
-<pre class="srf-pre" data-lang="C#"><span class="kw">var</span> isCancelAllQty = cancelOrderSlave.CancelOrderSlave_Qty >= salesOrderSlave.SalesOrderSlave_Qty;
+<p><code>salesOrderSlave</code> 是 ERPDB 原始銷售子單；<code>cancelOrderSlave</code> 是這次的取消子單。服務依 <code>tradesOrderSlaveId</code> 讀取兩筆資料，再比對數量。<code>isCancelAllQty</code> 是比對結果，不是資料表欄位。</p>
+<pre class="srf-pre" data-lang="C#"><span class="kw">var</span> salesOrderSlave = <span class="kw">this</span>._salesOrderRepository.GetSlave(tradesOrderSlaveId);
+<span class="kw">var</span> cancelOrderSlave = <span class="kw">this</span>._cancelOrderSlaveRepository.GetSlaveByTsId(tradesOrderSlaveId);
+<span class="kw">var</span> isCancelAllQty = cancelOrderSlave.CancelOrderSlave_Qty >= salesOrderSlave.SalesOrderSlave_Qty;
 <span class="kw">var</span> canceledQty  = isCancelAllQty ? salesOrderSlave.SalesOrderSlave_Qty : cancelOrderSlave.CancelOrderSlave_Qty;
 <span class="kw">var</span> totalDiscount = isCancelAllQty ? salesOrderSlave.SalesOrderSlave_TotalDiscount : cancelOrderSlave.CancelOrderSlave_TotalDiscount;</pre>
 
@@ -180,38 +248,23 @@ tags:
 <li><code>isCancelAllQty = false</code>：僅取消該 slave 部分數量，折扣採 <code>CancelOrderSlave_TotalDiscount</code>（已依取消比例攤提的折扣）。</li>
 </ul>
 
-<p class="srf-file-path">程式碼位置：ERP\Backend\BLV2\RefundRequests\RefundRequestService.cs（InsertRefundRequestByCancelOrderSlave，約行 630–797）。此分支僅處理單一付款方式、無補收單攤提的情境；若涉及退貨補收單或多付款方式攤提，則走下方另兩個公式。</p>
+<p>這段計算讀取 ERPDB <code>SalesOrderSlave</code> 與 <code>CancelOrderSlave</code>。補收單或多付款方式的取消金額由 <code>ThirdPartyRefundRequestService</code> 處理。</p>
 
-<div class="srf-callout info">
-<span class="srf-icon">💡</span>
-<p><code>isCancelAllQty</code> 是怎麼算出來的？ 它<b>不是儲存在 DB 的欄位</b>，而是每次計算退款金額當下，即時比對兩筆已存在資料現算出來的：</p>
-</div>
-
-<pre class="srf-pre" data-lang="C#"><span class="kw">var</span> salesOrderSlave  = <span class="kw">this</span>._salesOrderRepository.GetSlave(tradesOrderSlaveId);            <span class="cm">// 原始銷售子單（購買數量，不會變動）</span>
-<span class="kw">var</span> cancelOrderSlave = <span class="kw">this</span>._cancelOrderSlaveRepository.GetSlaveByTsId(tradesOrderSlaveId); <span class="cm">// 取消子單（本次申請取消的數量）</span></pre>
-
-<ul>
-<li><code>salesOrderSlave.SalesOrderSlave_Qty</code>：該商品行的<b>原始購買數量</b>，來源是銷售子單，建立後不會再變。</li>
-<li><code>cancelOrderSlave.CancelOrderSlave_Qty</code>：<b>這次取消申請</b>要取消的數量。這筆 <code>CancelOrderSlave</code> 記錄是在更早的取消單建立流程中就已寫入 ERPDB，<code>RefundRequestService</code> 只是依 <code>tradesOrderSlaveId</code> 讀出來用，並不負責產生它。</li>
-</ul>
-
-<p>兩者比大小 <code>cancelOrderSlave.CancelOrderSlave_Qty &gt;= salesOrderSlave.SalesOrderSlave_Qty</code>：取消數量涵蓋（或超過）原購買數量就判定為全部取消；否則就是部分取消。用 <code>&gt;=</code> 而非 <code>==</code>，同時也對「取消數異常大於購買數」的資料做了防呆。</p>
-
-<p class="srf-file-path">程式碼位置：ERP\Backend\BLV2\RefundRequests\RefundRequestService.cs（同一方法內，先取得 <code>salesOrderSlave</code>／<code>cancelOrderSlave</code> 再算 <code>isCancelAllQty</code>，約行 636–647、725）。</p>
-
-<p>含補收單金額之取消（退貨情境）</p>
+<h3>含補收金額時，取消子單總共要退多少</h3>
+<p>這裡計算的是取消子單的退款總額，不是建立補收單時的收費金額。若先前已有補收或部分退費，退款總額須納入取消子單記錄的補收金額。</p>
 <pre class="srf-pre" data-lang="C#"><span class="type">amount</span> = (CancelOrderSlave_Price × CancelOrderSlave_Qty)
        + CancelOrderSlave_Discount
        + CancelOrderSlave_RechargeReceiptAmount</pre>
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
-<p><code>CancelOrderSlave_RechargeReceiptAmount</code> 是什麼、為什麼是「加」不是「減」？這個欄位串接的補收單（RechargeReceipt）與其正負值規則、觸發來源，詳見下方「情境 B：補收單（多退少補）機制」章節。</p>
+<p><code>CancelOrderSlave_RechargeReceiptAmount</code> 記錄這筆取消子單涉及的補收金額。正值加回已向消費者收取的款項；負值扣掉先前已退的款項。正負值的來源見「情境 B：補收單」。</p>
 </div>
 
-<p class="srf-file-path">程式碼位置：ERP\Backend\BLV2\RefundRequests\ThirdPartyRefundRequestService.cs（CreateRefundRequestByCancelFlow，約行 376）；欄位定義與註解見 DB\databases\ERPDB\Tables\CancelOrderSlave.sql（<code>CancelOrderSlave_RechargeReceiptAmount</code> = 補收單金額，<code>CancelOrderSlave_RechargeReceiptId</code> = 補收單序號）。</p>
+<p><code>ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow</code> 使用這三個欄位計算退款額。</p>
 
-<p>多付款方式攤提：先為其他付款方式建立各自的退款單並扣除攤提金額，剩餘才歸屬 Stripe：</p>
+<h3>多付款方式：Stripe 應退金額</h3>
+<p>先為其他付款方式建立各自的退款單並扣除攤提金額，剩餘才歸屬 Stripe：</p>
 <pre class="srf-pre" data-lang="C#"><span class="type">amount</span> -= Σ(otherPayTypeAmount.Amount)</pre>
 <p>涉及運費（<code>SalesOrderFee</code>）時會獨立建立一張運費退款單，同樣依付款方式攤提。</p>
 
@@ -220,33 +273,94 @@ tags:
 <p>0 元退款特殊處理 若計算後 <code>amount == 0</code>，退款單直接標記為 <code>Finish</code> 且 <code>IsClosed = true</code>，不會實際呼叫 Stripe API（常見於多付款情境下該付款方式攤提為 0）。</p>
 </div>
 
-<h3>端到端流程</h3>
+</section>
+</div>
+</div>
 
+<!-- endtab -->
+
+<!-- tab 情境A：退款單執行-->
+
+<div class="srf">
+<div class="srf-container">
+<section id="srf-2c">
+<div class="srf-section-head ok">
+<div class="srf-chip">02B</div>
+<h2><span class="srf-tag ok">情境 A</span> 退款單建立、送出與回寫</h2>
+</div>
+
+<div class="srf-diagram" role="img" aria-label="ERP 取消退款服務與 SCM 退貨結案服務各自建立 ERPDB RefundRequest。待處理退款單交由 NMQ 服務與 Stripe 通道服務送到 PaymentMiddleware；Stripe 回應後更新 ERPDB 狀態。">
+```mermaid
+flowchart TD
+    A[ERP 取消退款服務<br/>讀 ERPDB.dbo.CancelOrderSlave] --> C[ERPDB.dbo.RefundRequest]
+    B[SCM ReturnGoodsOrderFinishService<br/>讀 ERPDB.dbo.ReturnGoodsOrderSlave] --> C
+    C -->|待處理| D[NMQ PaymentMiddleWareRefundRequestGrouping]
+    D --> E[ERP PaymentMiddleWareRefundRequestService<br/>建立 Stripe RefundRequestFinish 任務]
+    E --> I[NMQ Stripe RefundRequestFinish Job]
+    I --> J[ERP StripePayChannelService.GetRefundExtendInfo]
+    J --> F[PaymentMiddleware StripePlugin.Refund]
+    F --> G[Stripe API]
+    G --> H[回寫 ERPDB.dbo.RefundRequest]
+```
+</div>
+
+<h3>端到端流程：建立退款單</h3>
+<p>取消退款與退貨退款都會建立 ERPDB <code>RefundRequest</code>。<code>SourceDef</code> 和 <code>SourceId</code> 記錄退款來源。取消路徑算出 0 元時直接完成退款單；待處理的退款單交由 NMQ 派送。</p>
+
+<div class="srf-diagram sequence" role="img" aria-label="取消退款服務或退貨結案服務各自計算金額，寫入 ERPDB RefundRequest。取消路徑零元退款直接完成；待處理退款單再由 NMQ 服務讀取。">
 ```mermaid
 sequenceDiagram
-    participant ERP as ERP後台/取消流程
-    participant RRS as RefundRequestService
-    participant PM as PaymentMiddleWareRefundRequestService
-    participant SPC as StripePayChannelService
+    participant ERP as 取消／退貨建單服務
+    participant RRS as ERPDB RefundRequest
+    participant GR as NMQ PaymentMiddleWareRefundRequestGrouping
+    participant PM as ERP PaymentMiddleWareRefundRequestService
+    participant JOB as NMQ Stripe RefundRequestFinish Job
+    ERP->>ERP: 計算退款金額
+    alt 取消路徑金額為零
+        ERP->>RRS: 寫入 Finish、IsClosed=true
+    else 待送出的退款單
+        ERP->>RRS: 寫入待處理狀態與金額
+        GR->>PM: 執行 CreateRefundRequestFinish
+        PM->>RRS: 讀取待處理退款單
+        PM->>RRS: 更新為 RefundRequestGrouping
+        PM->>JOB: 依 PayType 建立退款完成任務
+    end
+```
+</div>
+
+<h3>端到端流程：送出退款</h3>
+<p>NMQ 的 <code>PaymentMiddleWareRefundRequestGrouping</code> Job 執行 <code>PaymentMiddleWareRefundRequestService.CreateRefundRequestFinish</code>，讀取 ERPDB 中待處理的 <code>RefundRequest</code>，按付款方式建立 <code>*RefundRequestFinish</code> NMQ 任務。Stripe 信用卡、Google Pay、Apple Pay 分別對應 <code>CreditCardOnceStripeRefundRequestFinish</code>、<code>GooglePayStripeRefundRequestFinish</code>、<code>ApplePayStripeRefundRequestFinish</code>。</p>
+<p>任務執行時，服務讀取 <code>SalesOrderThirdPartyPayment</code> 的交易資料。<code>StripePayChannelService.GetRefundExtendInfo</code> 接著提供手續費、<code>payment_flow</code> 和 <code>stripe_account</code>。</p>
+<p>服務以 HTTP POST 呼叫 PaymentMiddleware 的 <code>/Refund/...</code>。<code>StripePlugin.Refund</code> 再呼叫 Stripe。</p>
+
+<div class="srf-diagram sequence" role="img" aria-label="退款派送服務向 Stripe 通道服務取得手續費與帳戶資訊，再交給 PaymentMiddleware 向 Stripe 送出退款。">
+```mermaid
+sequenceDiagram
+    participant PM as ERP NMQ 退款服務
+    participant SPC as ERP StripePayChannelService
+    participant MW as PaymentMiddleware
+    PM->>SPC: 取得退款欄位
+    SPC-->>PM: 手續費與帳戶資訊
+    PM->>MW: 送出退款請求
+```
+</div>
+
+<h3>端到端流程：結果回寫</h3>
+<p><code>StripePlugin.Refund</code> 回傳結果後，<code>PaymentMiddleWareRefundRequestService</code> 更新 ERPDB <code>RefundRequest</code> 的狀態與交易序號。商品退款還會更新 <code>OrderSlaveFlow</code>；運費退款不更新這張表。</p>
+
+<div class="srf-diagram sequence" role="img" aria-label="PaymentMiddleware 呼叫 Stripe，接收退款結果後交回退款派送服務，後者更新退款單狀態。">
+```mermaid
+sequenceDiagram
     participant MW as PaymentMiddleware
     participant STRIPE as Stripe API
-    participant OSF as OrderSlaveFlow
-
-    ERP->>RRS: 取消/退貨子單建立
-    RRS->>RRS: 計算退款金額（攤提/運費/補收）
-    RRS->>RRS: 建立 RefundRequest（RefundRequestProcessing）
-    Note over RRS: amount=0 直接 Finish，不呼叫 API
-    PM->>PM: CreateRefundRequestFinish() 撈待處理退款單
-    PM->>SPC: GetRefundExtendInfo(...)
-    SPC-->>PM: application_fee_amount / is_refund_application_fee
-    PM->>MW: POST /Refund/Stripe/TgCode
-    MW->>STRIPE: Refund + Application Fee Refund
+    participant PM as ERP NMQ 退款服務
+    MW->>STRIPE: 送出退款
     STRIPE-->>MW: 退款結果
     MW-->>PM: ReturnCode / TransactionId
-    PM->>PM: UpdateRefundRequest 狀態轉換
-    PM->>OSF: RefundFinish / RefundFail
-    PM->>ERP: 寄送退款完成通知信
+    PM->>PM: 更新 ERPDB RefundRequest 狀態
 ```
+</div>
+<p>退款單回寫為 <code>Finish</code> 後，由 SQL Server Agent 的通知批次挑出符合條件的退款單，再建立 NMQ 寄信任務。排程與寄送條件見「Email 通知機制」。</p>
 
 </section>
 
@@ -267,58 +381,62 @@ sequenceDiagram
 <section id="srf-2b">
 <div class="srf-section-head warn">
 <div class="srf-chip">02+</div>
-<h2><span class="srf-tag warn">運費規則</span> 運費（SalesOrderFee）退款規則</h2>
+<h2>運費（SalesOrderFee）退款規則</h2>
 </div>
 
-<p>重要區分：「取消訂單」與「退貨」是兩套完全獨立的運費退款機制，一個是系統自動判斷，一個必須人工手動觸發，不可混為一談。</p>
-
-<div class="srf-callout warn">
-<span class="srf-icon">⚠️</span>
-<p>機制 A：取消訂單（CancelOrderSlave）流程 —— 系統自動判斷 邏輯位於 ERP\Backend\BLV2\RefundRequests\ThirdPartyRefundRequestService.cs 的 <code>CreateRefundRequestByCancelFlow</code>（line 263-298），只被各付款方式的 <code>*CancelOrderService.cs</code>（如 <code>AtmCancelOrderService</code>、<code>LinePayCancelOrderService</code> 等）呼叫，是「取消訂單」流程專屬邏輯，跟「退貨」完全無關。</p>
+<div class="srf-diagram" role="img" aria-label="取消訂單先檢查整單取消及運費使用狀態，符合條件時自動建立運費退款單；退貨需另外操作退運費。">
+```mermaid
+flowchart TD
+    A{ERP 取消流程<br/>或 SCM API V2 退貨結案？}
+    A -->|取消訂單| B{整張母單都取消？}
+    B -->|否| N[不建立運費退款單]
+    B -->|是| C{運費未使用，或超商驗收失敗？}
+    C -->|是| Y[自動建立 SalesOrderFee 退款單]
+    C -->|否| N
+    A -->|退貨| D[ReturnGoodsOrderController.Finish]
+    D --> E{商家或客服另外操作退運費？}
+    E -->|是| F[POST /RefundRequest/ReturnSalesOrderFee]
+    E -->|否| N
+```
 </div>
 
-<div class="srf-callout info">
-<span class="srf-icon">💡</span>
-<p>第一道關卡：必須整張母單（SalesOrder）所有子單都取消</p>
-</div>
+<ul>
+<li><b>原運費：</b><code>ERPDB.dbo.SalesOrderFee</code></li>
+<li><b>運費退款單：</b><code>ERPDB.dbo.RefundRequest</code>，其中 <code>RefundRequest_SourceDef = SalesOrderFee</code></li>
+</ul>
+<h3>取消訂單：符合條件時自動退運費</h3>
+<p>各付款方式的 <code>*CancelOrderService</code> 呼叫 ERP/BLV2 <code>ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow</code>。服務先確認整張母單（<code>SalesOrder</code>）的子單都已取消，再檢查運費是否已使用及出貨狀態。</p>
+<p><b>第一道關卡：整張母單的子單都必須取消。</b></p>
 <pre class="srf-pre" data-lang="C#"><span class="kw">if</span> (isAllCanceled == <span class="kw">false</span>)
 {
 <span class="cm">    // 直接不處理運費退款</span>
     <span class="kw">return</span> Tuple.Create(<span class="num">0</span>, salesOrderFee);
 }</pre>
-<p>訂單裡只要還有其他商品沒取消（部分取消），運費完全不退——因為運費是綁在整張母單上，只要還有東西要出貨，這筆運費就算「有在用」。</p>
-
-<div class="srf-callout info">
-<span class="srf-icon">💡</span>
-<p>第二道關卡：只有以下兩種情況，才會真的建立一張獨立的運費 RefundRequest（<code>RefundRequest_SourceDef = SalesOrderFee</code>）</p>
-</div>
+<p>若還有商品未取消，流程不建立運費退款單。</p>
+<p><b>第二道關卡：符合以下其中一種狀態，才建立獨立的運費退款單。</b></p>
 <ul>
 <li>運費單完全沒被使用（<code>SalesOrderFee_TradesOrderSlaveId == null</code>）：消費者根本還沒出貨就把整張訂單取消了，運費本來就沒發生物流成本，全額退還。</li>
 <li>出貨後「超商驗收失敗」（<code>VerifyFailAbnormalPackage</code> / <code>VerifyFailErrorCode</code> / <code>VerifyFailInvalidCode</code> / <code>VerifyFailLost</code> / <code>VerifyFailRenovation</code> 共 5 種狀態）：貨物寄到超商但沒有真正送達消費者手上（超商拒收、遺失、包裝異常等），等同出貨沒有成功完成，同樣退運費。</li>
 </ul>
-<p>以上兩道關卡皆通過，系統才會在取消訂單處理當下自動建立這筆運費退款單，商家不需要另外操作。</p>
+<p>兩道關卡都通過時，取消流程會自動建立 <code>RefundRequest_SourceDef = SalesOrderFee</code> 的運費退款單。</p>
 
-<div class="srf-callout warn">
-<span class="srf-icon">⚠️</span>
-<p>機制 B：退貨（ReturnGoodsOrderSlave）流程 —— 必須人工手動觸發，系統不會自動退運費 追蹤 SCMAPIV2\BusinessLogic\Services\ReturnGoodsOrders\ReturnGoodsOrderFinishService.cs（退貨結案邏輯）後確認：整段退貨結案流程完全沒有任何自動建立 SalesOrderFee 退款的程式碼。運費退款要靠獨立的 API：</p>
-</div>
-<pre class="srf-pre" data-lang="HTTP"><span class="cm">// RefundRequestController.cs line 37-42</span>
-POST /RefundRequest/ReturnSalesOrderFee
-<span class="cm">// → RefundRequestService.ReturnSalesOrderFee(entity)  line 178，用 this._userService.GetUserName() 記錄操作人</span></pre>
-<p>這代表商家／客服必須在 SCM 賣家後台手動點擊「退運費」按鈕才會呼叫這支 API 建立運費退款單，退貨單結案本身不會自動連動觸發，兩者是脫鉤的。若商家忘記手動點退運費，消費者就不會收到運費退款。</p>
+<h3>退貨：另行呼叫退運費 API</h3>
+<p>SCM API V2 的 <code>ReturnGoodsOrderFinishService</code> 結束退貨時，不會自動建立運費退款單。若要退還原訂單運費，退貨結案以外的流程須另外送出 <code>POST /RefundRequest/ReturnSalesOrderFee</code>。</p>
+<p>這支 API 由 SCM API V2 <code>RefundRequestService.ReturnSalesOrderFee</code> 處理，建立以 <code>SalesOrderFee</code> 為來源的運費退款單。</p>
 
+<h3>取消與退貨情境對照</h3>
 <table>
 <thead><tr><th>情境</th><th>觸發流程</th><th>運費是否退還</th><th>是否需人工操作</th></tr></thead>
 <tbody>
 <tr><td>消費者下單後隔天反悔，商品尚未出貨就整單取消</td><td>取消訂單（機制 A）</td><td><span class="srf-tag ok">✅ 全額退還</span></td><td>否，系統自動判斷並建立</td></tr>
 <tr><td>商品已出貨到超商，但超商驗收時發現包裝異常拒收，貨退回倉庫，消費者順勢取消訂單</td><td>取消訂單（機制 A）</td><td><span class="srf-tag ok">✅ 退還</span>（等同貨未送達）</td><td>否，系統自動判斷並建立</td></tr>
-<tr><td>消費者已收到貨，使用一週後申請退貨（正常完成配送）</td><td>退貨（機制 B）</td><td><span class="srf-tag warn">視商家是否手動處理</span></td><td>是，須客服／商家在 SCM 後台手動點「退運費」</td></tr>
+<tr><td>消費者已收到貨，使用一週後申請退貨（正常完成配送）</td><td>退貨（機制 B）</td><td><span class="srf-tag warn">視是否另行呼叫退運費 API</span></td><td>需由退貨結案以外的流程呼叫 <code>ReturnSalesOrderFee</code></td></tr>
 </tbody>
 </table>
 
 <div class="srf-callout ok">
 <span class="srf-icon">✅</span>
-<p>結論：「取消訂單」的運費退款是系統自動判斷（依出貨/驗收狀態）；「退貨」的運費退款則必須商家手動操作，系統本身不會因為退貨結案就自動退運費——若商家未手動處理，消費者已收到貨後申請退貨時，運費預設不會退還，等於商家吸收出貨運費成本，除非客服主動決定手動退運費補償消費者。至於「消費者把商品寄回商家」的退貨逆物流運費，並不在這套 <code>RefundRequest</code> 機制內處理——它是物流/客服另外決定是否提供免運寄件標籤的營運成本，不會反映在 Stripe 退款金額或 <code>RefundRequest</code> 資料表裡。</p>
+<p>此處的運費指原訂單的 <code>SalesOrderFee</code>，不含消費者寄回商品的逆物流費用。</p>
 </div>
 
 </section>
@@ -343,24 +461,45 @@ POST /RefundRequest/ReturnSalesOrderFee
 <h2><span class="srf-tag warn">情境 B</span> 補收單（多退少補）機制</h2>
 </div>
 
-<p>「多退少補」發生在換貨/退貨導致商品差額時：若換貨後應付金額大於原付款金額，系統會開立一張補收單（RechargeReceipt）向消費者收取差額；退款金額若涉及此差額，Stripe 手續費計算不能單純以退款金額為基礎，須排除已透過補收單收回的手續費成本。</p>
+<div class="srf-diagram" role="img" aria-label="退貨中的加收項目由 SCM API V2 建立正額補收單；出貨前部分退費建立負額補收單。補收單影響後續取消退款，退貨退款時也用於 Stripe 手續費檢查。">
+```mermaid
+flowchart TD
+    A[退貨進行中<br/>活動折扣差價、整新費、贈品或運費] --> B[SCM API V2 POST /RechargeReceipt/Create<br/>驗證類型、正金額、退貨子單及上限]
+    P[出貨前部分退費] --> Q[SCM API V2 RechargeReceiptService.CreatePartialAmount<br/>將部分退費記為負金額]
+    B --> R[ERPDB.dbo.RechargeReceipt]
+    Q --> R
+    R --> C[ERPDB.dbo.CancelOrderSlave 的補收金額與序號]
+    C --> D[影響取消退款額]
+    R --> E[ERP StripePayChannelService]
+    E --> F[讀 RechargeReceipt_RechargeAmount]
+    F --> G{退款額加補收額<br/>等於 SalesOrderSlave_TotalPayment？}
+    G -->|否| H[資料不一致，停止]
+    G -->|是| I[原交易手續費減補收手續費]
+    I --> J[應退 Application Fee]
+```
+</div>
+
+<p><b>補收單：</b><code>ERPDB.dbo.RechargeReceipt</code>，由 SCM API V2 的 <code>RechargeReceiptService</code> 建立或更新。</p>
+<p>退貨進行中若要追回活動折扣、收取整新費、贈品費或運費，建立請求會指定補收類型與 <code>RechargeAmount</code>。<code>POST /RechargeReceipt/Create</code> 先檢查類型、金額大於 0、對應的退貨子單仍在進行中，以及金額未超過該退貨子單的 <code>TotalPayment</code>，才把請求金額寫入補收單。服務不會自行把訂單差額算成補收額。</p>
+<p>另一個入口是出貨前的部分退費：<code>RechargeReceiptService.CreatePartialAmount</code> 驗證訂單後，把指定的 <code>PartialAmount</code> 乘以 -1，建立 <code>OrderSpreads</code> 補收單。以下分別說明這兩種金額如何影響後續退款。</p>
+<p>取消退款時，<code>ThirdPartyRefundRequestService</code> 將取消子單上的 <code>CancelOrderSlave_RechargeReceiptAmount</code> 計入退款額。退貨退款計算 Stripe 手續費時，<code>StripePayChannelService.GetRefundExtendInfo</code> 讀取補收單整筆 <code>RechargeReceipt_RechargeAmount</code>。</p>
 
 <h3>取消單金額為何要加上補收單金額</h3>
-<p>回到「情境 A」的公式：<code>amount = (CancelOrderSlave_Price × CancelOrderSlave_Qty) + CancelOrderSlave_Discount + CancelOrderSlave_RechargeReceiptAmount</code>。這裡的 <code>CancelOrderSlave_RechargeReceiptAmount</code>／<code>CancelOrderSlave_RechargeReceiptId</code> 就是把本節補收單的金額與序號複製／連結到取消子單上，讓取消單知道「這筆交易還牽涉一張補收單」。</p>
+<p>取消子單以 <code>CancelOrderSlave_RechargeReceiptId</code> 連結補收單，並以 <code>CancelOrderSlave_RechargeReceiptAmount</code> 記錄補收金額。取消退款公式會把這個金額加進去。</p>
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
-<p>為什麼是「加」不是「減」？ 補收單代表<b>已經跟消費者收取</b>的差額款項，不是要從退款中扣掉的金額。情境是退貨換貨：消費者退回原商品、換成較貴的商品，系統開立補收單向消費者收取差額。若這筆交易後續整筆被取消，代表消費者<b>已付的補收款也要一併退還</b>，所以退款金額 = 原商品退款 + 補收款，是「加總後一起退」，而不是拿補收款去抵原本要退的錢。若改成減法，反而會少退消費者已經多收的那筆補收款。</p>
+<p>例如消費者換成較貴的商品，並已支付 200 元補收款。若之後取消整筆交易，這 200 元也要退還。因此補收金額為正值時，退款公式會把它加上去。</p>
 </div>
 
-<p class="srf-file-path">程式碼位置：ERP\Backend\BLV2\RefundRequests\ThirdPartyRefundRequestService.cs（CreateRefundRequestByCancelFlow，約行 376）；欄位定義與註解見 DB\databases\ERPDB\Tables\CancelOrderSlave.sql（<code>CancelOrderSlave_RechargeReceiptAmount</code> = 補收單金額，<code>CancelOrderSlave_RechargeReceiptId</code> = 補收單序號）。</p>
+<p>這項計算位於 <code>ThirdPartyRefundRequestService.CreateRefundRequestByCancelFlow</code>。</p>
 
 <div class="srf-callout warn">
 <span class="srf-icon">⚠️</span>
-<p>這個補收金額不是 mweb 前台觸發的 查過 <code>nineyi.webstore.mobilewebmall</code>（mweb 前台，訂單列表／訂單明細頁面觸發取消、退貨的地方）的 <code>CancelRequestService</code>、<code>CancelRequestManager</code>、<code>ReturnGoodsRequestService</code> 全文都沒有出現 <code>RechargeReceipt</code> 相關程式碼。也就是說，消費者在 mweb 自助按「取消」或「退貨」，走的是純取消／純退貨退款流程，建立出來的 <code>CancelOrderSlave</code> 之 <code>CancelOrderSlave_RechargeReceiptAmount</code> 只會是預設值 0，不會跟補收單有任何關聯。</p>
+<p>WebStore 的 <code>CancelRequestV2Controller.CreateRequest</code> 沒有直接建立補收單。<code>CancelOrderSlave_RechargeReceiptAmount</code> 在資料庫中預設為 0，後續流程仍可能更新；因此不能只看取消申請入口就判定補收金額。</p>
 </div>
 
-<p><code>RechargeReceipt</code>（補收單）另外還有 <code>RechargeReceipt_PickupContactor</code>／<code>RechargeReceipt_PickupPhone</code>（取件人／電話）等欄位，屬於<b>門市退貨換貨、消費者到店取件時當面收差額</b>的情境，是 ERP 後台由客服／門市人員操作的退貨換貨補收流程，與 mweb 前台的取消／退貨屬於兩條完全不同的路徑。因此「含補收單金額之取消（退貨情境）」公式，只會在 ERP 後台退貨換貨補收流程中被觸發，不會出現在一般消費者自助取消／退貨的案例中。</p>
+<p><code>RechargeReceipt_PickupContactor</code> 和 <code>RechargeReceipt_PickupPhone</code> 是取件聯絡欄位。這些欄位無法指出補收單來自哪個頁面；查單筆紀錄時還要看建立來源與狀態。</p>
 
 <h3>補收單五種類型與情境範例</h3>
 <p>補收單（<code>RechargeReceipt</code>）是一個通用機制，涵蓋「退貨/換貨過程中需要向消費者額外收費」或「出貨前客服手動退費」兩大用途，由 <code>RechargeTypeDefEnum</code> 分成 5 種（<span class="srf-file-path">SCMAPIV2\...\RechargeReceipts\Enums\RechargeTypeDefEnum.cs</span>）：</p>
@@ -378,7 +517,8 @@ POST /RefundRequest/ReturnSalesOrderFee
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
-<p>為什麼 <code>OrderSpreads</code> 一定要存負值？ 因為這筆錢是「已經退給消費者、但訂單還沒被取消」的紀錄。若日後這筆訂單子單又整張被取消，退款金額公式 <code>amount = Price×Qty + Discount + RechargeReceiptAmount</code> 必須把先前已退的 200 元扣掉（<code>1000 + 0 + (-200) = 800</code>），否則消費者會拿到 <code>1000 + 200 = 1200</code>，造成重複退款。前 4 種類型則相反：一律為正值，且必須綁在「進行中的退貨子單（<code>ReturnGoodsOrderSlave</code>）」上才能建立（<code>RechargeReceiptService.Create()</code> 會檢查 <code>GetProcessingReturnGoodsInfoForRechargeReceipt</code>），用途是退貨當下就先向消費者扣抵這些額外費用，避免退款金額退多了。</p>
+<p><code>OrderSpreads</code> 記錄已退給消費者、但訂單尚未取消的款項，因此金額為負值。若先退 200 元，之後又取消原價 1000 元的商品，退款額是 <code>1000 + (-200) = 800</code> 元。</p>
+<p>表中前四種類型的金額為正值，建立時須連結進行中的 <code>ReturnGoodsOrderSlave</code>。<code>RechargeReceiptService.Create()</code> 會檢查這項條件。</p>
 </div>
 
 <h3>相關資料結構</h3>
@@ -386,22 +526,19 @@ POST /RefundRequest/ReturnSalesOrderFee
 <thead><tr><th>Entity / Enum</th><th>說明</th></tr></thead>
 <tbody>
 <tr><td><code>RechargeReceiptStatusEnum</code></td><td>Created（已建立）/ Finished（已結案）/ Void（已作廢）</td></tr>
-<tr><td><code>RechargeReceipt_RechargeAmount</code></td><td>補收單整筆金額（單一付款方式訂單使用）</td></tr>
-<tr><td><code>RechargeReceiptPayProfileType</code>（分攤表）</td><td>多付款方式訂單時，記錄每個付款方式各自分攤的補收金額</td></tr>
-<tr><td><code>GetRechargePayTypeAmountByReceiptIdAndPayProfileType</code></td><td>依補收單 Id + 付款方式查詢分攤金額，查無則 fallback 用整筆金額</td></tr>
+<tr><td><code>RechargeReceipt_RechargeAmount</code></td><td>ERPDB 補收單整筆金額；目前核對的 Stripe 通道服務直接讀此欄</td></tr>
+<tr><td><code>RechargeReceiptPayProfileType</code>（分攤表）</td><td>ERPDB 另有此資料表；目前核對的 <code>StripePayChannelService.GetRefundExtendInfo</code> 沒有查它</td></tr>
 </tbody>
 </table>
 
 <h3>計算邏輯</h3>
 <p>僅當 <code>RefundRequest_SourceDef == ReturnGoodsOrderSlave</code> 且補收單存在、狀態非 <code>Void</code> 時才進入此分支：</p>
-<pre class="srf-pre" data-lang="C#"><span class="cm">// 1. 取得此付款方式的補收分攤金額（無分攤紀錄則用整筆金額）</span>
-rechargeAmount = GetRechargePayTypeAmountByReceiptIdAndPayProfileType(receiptId, payProfileTypeDef)
-                     ?? RechargeReceipt_RechargeAmount;
+<pre class="srf-pre" data-lang="C#"><span class="cm">// 1. ERP/BLV2 StripePayChannelService.GetRefundExtendInfo 讀補收單整筆金額</span>
+rechargeAmount = rechargeReceipt.RechargeReceipt_RechargeAmount;
 &nbsp;
-<span class="cm">// 2. 一致性檢查：退款金額 + 補收金額 必須等於「該付款方式的分攤支付總額」</span>
+<span class="cm">// 2. 一致性檢查：退款金額 + 補收金額 必須等於銷售子單總支付額</span>
 totalPayment = refundAmount + rechargeAmount;
-expectedTotalPayment = GetOtherPayTypeAmount(tsCode, payProfileTypeDef)?.Amount
-                           ?? SalesOrderSlave_TotalPayment;
+expectedTotalPayment = salesOrderSlave.SalesOrderSlave_TotalPayment;
 <span class="kw">if</span> (expectedTotalPayment != totalPayment) <span class="kw">throw new</span> ApplicationException(...);
 &nbsp;
 <span class="cm">// 3. 手續費計算</span>
@@ -413,7 +550,7 @@ refundApplicationFee = totalPaymentFee - rechargeAmountFee;</pre>
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
-<p>CalculateFee 保底規則 <code>Math.Round(amount × rate, 2, AwayFromZero)</code>；若結果 &le; 0 則保底回傳 <code>0.01</code>，避免傳 0 或負值手續費給 Stripe API。</p>
+<p><code>StripePayChannelService.CalculateFee</code> 在金額或費率為 0 時直接回傳 0；其他情況先四捨五入，若結果不大於 0 才回傳 0.01。這是 ERP 組裝退款欄位時的計算規則。</p>
 </div>
 
 <h3>範例試算：訂單 100 元、費率 3%、退貨 70 元、補收單 30 元</h3>
@@ -426,10 +563,10 @@ refundApplicationFee = totalPaymentFee - rechargeAmountFee;</pre>
 <tr><td>④ 應退還手續費</td><td>② 原交易手續費 − ③ 補收單手續費 = 3.00 − 0.90</td><td>2.10</td></tr>
 </tbody>
 </table>
-<p>意義：訂單原本收了 100 元的 3%＝3 元手續費；換貨後透過補收單重新收了 30 元、對應手續費 0.9 元也已由補收單流程收取，因此僅需退還「差額部分」的手續費 2.10 元，避免手續費被重複退還或漏退。</p>
+<p>原交易 100 元的手續費是 3 元。補收單 30 元對應 0.90 元手續費，因此應退手續費為 3.00 − 0.90＝2.10 元。</p>
 
 <h3>多付款方式下的分攤</h3>
-<p>若訂單同時使用信用卡（Stripe）與購物金付款，系統會優先以 <code>RechargeReceiptPayProfileType</code>（分攤表）查出 Stripe 這筆付款方式對應的補收分攤金額，而非直接使用補收單全額，避免將購物金部分的補收金額誤算入 Stripe 手續費退還計算。</p>
+<p><code>StripePayChannelService.GetRefundExtendInfo</code> 直接讀取 <code>RechargeReceipt_RechargeAmount</code>，並與 <code>SalesOrderSlave_TotalPayment</code> 比對。它沒有查詢 ERPDB 的 <code>RechargeReceiptPayProfileType</code> 分攤表。多付款訂單仍須核對實際退款資料與服務版本。</p>
 
 </section>
 
@@ -453,7 +590,19 @@ refundApplicationFee = totalPaymentFee - rechargeAmountFee;</pre>
 <h2><span class="srf-tag purple">情境 C</span> Application Fee（平台手續費）退還</h2>
 </div>
 
-<p>Application Fee 機制專屬於 DestinationCharge（目的地收費）流程 + Custom 帳戶類型：平台以 Custom Connect 帳戶代收款項後，透過 <code>application_fee_amount</code> 從賣家所得中抽取平台服務費，退款時同步涉及是否／如何退還這筆已扣的服務費。</p>
+<div class="srf-diagram" role="img" aria-label="退款本體退給顧客；符合 DestinationCharge 與 Custom 帳戶條件時，另外判斷是否退還 Application Fee、計算金額並由 PaymentMiddleware 呼叫 Stripe 退還給賣家。">
+```mermaid
+flowchart TD
+    A[ERPDB.dbo.RefundRequest] --> B[Stripe 退款本體：退給顧客]
+    A --> C{DestinationCharge<br/>且為 Custom 帳戶？}
+    C -->|否| D[其他帳戶流程]
+    C -->|是| E{退款來源符合退費規則？}
+    E -->|否| F[不退還 Application Fee]
+    E -->|是| G[依退款額與補收單計算手續費]
+    G --> H[ERP StripePayChannelService 組欄位]
+    H --> I[PaymentMiddleware StripePlugin 退手續費]
+```
+</div>
 
 <table>
 <thead><tr><th>概念</th><th>資金流向</th><th>對應本專案欄位</th></tr></thead>
@@ -462,6 +611,13 @@ refundApplicationFee = totalPaymentFee - rechargeAmountFee;</pre>
 <tr><td>Application Fee Refund（手續費退還）</td><td>平台 → 賣家（子帳號）</td><td><code>application_fee_amount</code></td></tr>
 </tbody>
 </table>
+
+<p>DestinationCharge 搭配 Custom 帳戶時，平台可能收取 <code>application_fee_amount</code>。退款時，商品款項退給顧客；Application Fee 是否退還給賣家，另由退款來源與金額決定。</p>
+<ul>
+<li><b>退款資料：</b>ERPDB <code>RefundRequest</code></li>
+<li><b>原交易資料：</b>ERPDB <code>SalesOrderThirdPartyPayment</code>，包含交易序號、付款流程與子帳號資訊</li>
+</ul>
+<p><code>StripePayChannelService.GetRefundExtendInfo</code> 組裝退款欄位。PaymentMiddleware 的 <code>StripePlugin.Refund</code> 依 <code>is_refund_application_fee</code> 和金額呼叫 Stripe。</p>
 
 <h3>是否退還手續費的判斷</h3>
 <pre class="srf-pre" data-lang="C#"><span class="type">bool</span> IsRefundApplicationFee(refundRequest, salesOrderSlaveDateTime, shopId)
@@ -482,7 +638,7 @@ refundApplicationFee = totalPaymentFee - rechargeAmountFee;</pre>
 <pre class="srf-pre" data-lang="C#"><span class="cm">// 一般情境（無補收單）</span>
 refundApplicationFee = CalculateFee(refundAmount, feeRate)
                       = Math.Round(refundAmount × feeRate, <span class="num">2</span>, AwayFromZero)
-                      = 至少 <span class="num">0.01</span>（保底值）
+                       = 金額或費率為 0 時回傳 0；其餘計算結果不大於 0 時回傳 <span class="num">0.01</span>
 &nbsp;
 <span class="cm">// 補收單情境：見「情境 B」的計算邏輯（原交易手續費 − 補收單手續費）</span></pre>
 
@@ -537,7 +693,25 @@ refundApplicationFee = CalculateFee(refundAmount, feeRate)
 <h2>手續費費用單的帳戶類型限制</h2>
 </div>
 
-<p>金流手續費要轉為費用單（<code>ExpenseOrderSlave</code>）需同時滿足以下 4 個條件：</p>
+<div class="srf-diagram" role="img" aria-label="金流手續費須同時符合功能開關已啟用、付款成功、第三方付款資訊存在、Custom 帳戶四項條件，才建立 ExpenseOrderSlave。">
+```mermaid
+flowchart TD
+    A[ERP SalesOrderThirdPartyPayment] --> B{AppSetting 功能開關啟用？}
+    B -->|否| N[不建立費用單]
+    B -->|是| C{訂單付款成功？}
+    C -->|否| N
+    C -->|是| D{第三方付款資訊存在？}
+    D -->|否| N
+    D -->|是| E{Custom 帳戶？}
+    E -->|否| N
+    E -->|是| Y[ERPDB.dbo.ExpenseOrderSlave]
+```
+</div>
+
+<p>金流手續費符合圖中的四個條件時，ERP 才建立 <code>ERPDB.dbo.ExpenseOrderSlave</code>，供後續對帳使用。</p>
+<p>條件由 <code>PaymentProcessingFeeExpenseOrderSlaveCreateEntityFactory</code> 檢查。它讀取 AppSetting 功能開關，以及 ERPDB <code>SalesOrderThirdPartyPayment</code> 的付款狀態與帳戶資訊。</p>
+
+<p>四個條件分別來自功能設定、付款狀態、付款資訊與帳戶類型，以下逐項對照實際欄位：</p>
 <ul class="srf-checklist">
 <li>AppSetting：<code>ExpenseOrder.PaymentProcFee.{PayProfileType}.IsEnableCreateExpenseOrder = true</code></li>
 <li>訂單付款狀態為 <code>Success</code></li>
@@ -568,8 +742,26 @@ refundApplicationFee = CalculateFee(refundAmount, feeRate)
 <h2>對帳報表與 ExpenseOrder</h2>
 </div>
 
+<div class="srf-diagram" role="img" aria-label="ERP 付款與退款資料產生費用單及 ERP Stripe 帳務報表；Stripe Reporting API 另行產生 Payout 報表，兩份報表供核對使用。">
+```mermaid
+flowchart TD
+    A[ERPDB 付款與退款資料] --> B[ERPDB.dbo.ExpenseOrderSlave]
+    B --> C[StripeExpenseOrderReportExportService]
+    A --> C
+    D[Stripe Reporting API] --> E[StripePayoutReconciliationReportExportService]
+    C --> F[核對內部紀錄與實際撥款]
+    E --> F
+```
+</div>
+
+<p>對帳需要兩份來源：ERP 內部的退款與手續費紀錄，以及 Stripe 的實際撥款資料。兩份報表由 SCM/Frontend 的 BatchUpload 框架分別匯出。</p>
+<ul>
+<li><b>ERP 帳務報表：</b><code>StripeExpenseOrderReportExportService</code> 讀取 ERPDB 費用單與退款紀錄。</li>
+<li><b>Stripe Payout 報表：</b><code>StripePayoutReconciliationReportExportService</code> 依 <code>StripeReportRunId</code> 向 Stripe Reporting API 下載。</li>
+</ul>
+
 <h3>手續費 → 費用單</h3>
-<p><code>PaymentProcessingFeeExpenseOrderSlaveCreateEntityFactory</code>：<code>ItemTypeDef = PaymentProcFee</code>、<code>ChangeAmountType = Negative</code>、<code>ChangeAmount = TotalPayment</code>，並帶入 <code>FixedFee</code> / <code>FeeRate</code>；帳期依日期切為每月 1 日 / 16 日兩期。</p>
+<p><code>PaymentProcessingFeeExpenseOrderSlaveCreateEntityFactory</code> 建立費用單時，設定 <code>ItemTypeDef = PaymentProcFee</code>、<code>ChangeAmountType = Negative</code>，並以 <code>TotalPayment</code> 作為 <code>ChangeAmount</code>。費用資料還包含 <code>FixedFee</code> 與 <code>FeeRate</code>；帳期按每月 1 日和 16 日分成兩期。</p>
 
 <div class="srf-callout info">
 <span class="srf-icon">💡</span>
@@ -604,34 +796,29 @@ FeeRate  = salesOrderSlave.SalesOrderSlave_SCMCreditCardFeeRate ?? <span class="
 .RegisterBatchUploadTaskService&lt;StripePayoutReconciliationReportExportService&gt;(builder, BatchUploadTypeEnum.ExportStripePayoutReport)
 <span class="cm">// Stripe 對帳明細匯出</span>
 .RegisterBatchUploadTaskService&lt;StripeExpenseOrderReportExportService&gt;(builder, BatchUploadTypeEnum.ExportStripeExpenseOrderReport)</pre>
-<p>兩者都繼承 <code>BatchUploadBaseService&lt;T&gt;</code>，跟 ERP 後台其他「批次匯出」報表（商品匯出、訂單匯出等）走同一套非同步匯出機制（建立 BatchUpload 任務 → NMQ 背景處理 → 產檔供下載），但資料來源與計算邏輯完全獨立：本節報表讀 ERP 內部 <code>ExpenseOrderSlave</code> 退款/手續費資料；下方 Payout 對帳報表則讀 Stripe Reporting API 的資料。</p>
+<p>兩份報表都使用 <code>BatchUploadBaseService&lt;T&gt;</code>：建立匯出任務後，由 NMQ 處理並產檔供下載。ERP 帳務報表讀內部費用單與退款資料；Payout 報表讀 Stripe Reporting API。</p>
 
 <h3>Payout 對帳下載</h3>
 <p><code>StripePayoutReconciliationReportExportService</code> 呼叫 Stripe Reporting API 產生/下載 Payout 對帳報告，用於核對 Stripe 實際撥款金額與系統紀錄是否一致，是退款/手續費計算正確性的最終防線。</p>
 
 <div class="srf-callout warn">
 <span class="srf-icon">⚠️</span>
-<p>什麼時候會執行？ 是使用者在 ERP 後台手動觸發的匯出任務，不是排程 Cron Job。</p>
+<p><code>StripePayoutReconciliationReportExportService</code> 收到帶有 <code>StripeReportRunId</code> 的 BatchUpload 匯出任務後執行。程式碼沒有指出特定的後台頁面，也沒有設定固定時間啟動的 Cron Job。</p>
 </div>
 
-<div class="srf-steps">
-<div class="srf-stepcard">
-<div class="srf-stepnum">1</div>
-<div class="srf-step-title">使用者手動送出匯出請求</div>
-<p>在 ERP 後台選店家、指定 <code>StripeReportRunId</code>（已在 Stripe 建立的 Report Run）並送出匯出請求。</p>
+<div class="srf-diagram" role="img" aria-label="ERP 手動匯出建立 NMQ 任務；Stripe 報表待處理時重新檢查，完成後下載、壓縮並提供檔案。">
+```mermaid
+flowchart TD
+    A[BatchUpload 匯出請求] -->|店家、StripeReportRunId| B[NMQ 背景任務]
+    B --> C{Stripe Report Run 狀態}
+    C -->|pending| D[等待五分鐘後排程再檢查]
+    D --> C
+    C -->|完成| E[下載 Stripe 報表]
+    E --> F[壓縮加密並提供下載]
+```
 </div>
-<div class="srf-stepcard cond">
-<div class="srf-stepnum">2</div>
-<div class="srf-step-title">輪詢 Stripe Report Run 狀態 <span class="srf-tag warn">條件重試</span></div>
-<p>若狀態為 <code>pending</code>，系統 <code>Thread.Sleep(TimeSpan.FromMinutes(5))</code> 後由 NMQ 排程重新呼叫檢查，尚未完成就先不處理。</p>
-</div>
-<div class="srf-stepcard">
-<div class="srf-stepnum">3</div>
-<div class="srf-step-title">下載並提供檔案</div>
-<p>Report Run 完成後才下載檔案、壓縮加密，供使用者下載。</p>
-</div>
-</div>
-<p>也就是「使用者按下匯出 → 系統輪詢等 Stripe 那邊報表跑完 → 才真正下載」，執行時機取決於使用者操作 + Stripe Reporting API 產生報表的速度（非固定排程）。</p>
+
+<p>匯出條件須帶入已建立的 <code>StripeReportRunId</code>；若 Stripe 尚在產生報表，NMQ 任務會再次檢查。這條路徑不是固定時間啟動的 Cron Job。</p>
 
 </section>
 
@@ -653,40 +840,31 @@ FeeRate  = salesOrderSlave.SalesOrderSlave_SCMCreditCardFeeRate ?? <span class="
 <h2>Email 通知機制</h2>
 </div>
 
-<p><code>RefundRequestFinishV2MailService</code>：依 <code>TradesOrderGroupCode</code> 撈出已完成退款單，退款總額為 0 時不寄信；信件包含退款方式、商品明細、退款金額、訂單資訊，運費退款會作為獨立項目列示。</p>
-
-<h3>寄信條件（需同時滿足 3 項）</h3>
-
-<div class="srf-steps">
-<div class="srf-stepcard">
-<div class="srf-stepnum">1</div>
-<div class="srf-step-title">商店未關閉此類通知</div>
-<p><code>IsSendMail()</code>（line 431）檢查 <code>ShopCustomDisableMailSettingEnum.DisableRefundFinish</code>，商店可自訂關閉退款完成信：</p>
-<pre class="srf-pre" data-lang="C#"><span class="kw">if</span> (salesOrderItem != <span class="kw">null</span> && base.IsShopNeedSendMail(salesOrderItem.SalesOrder_ShopId, ShopCustomDisableMailSettingEnum.DisableRefundFinish) == <span class="kw">false</span>)
-    <span class="kw">return false</span>;</pre>
-</div>
-<div class="srf-stepcard">
-<div class="srf-stepnum">2</div>
-<div class="srf-step-title">會員本身有訂閱該類通知</div>
-<p><code>IVipMemberEmailNotificationService.IsSendMail(memberId, shopId, EmailNotificationEnum.TradesOrder)</code>——會員個人的訂單通知偏好設定。</p>
-</div>
-<div class="srf-stepcard">
-<div class="srf-stepnum">3</div>
-<div class="srf-step-title">這批退款單加總金額不為 0</div>
-<p><code>DoMailDataProcess</code>（line 144）加總後若為 0 則不寄信：</p>
-<pre class="srf-pre" data-lang="C#"><span class="kw">var</span> sum = refundRequestList.Sum(x => x.RefundRequest_Amount);
-<span class="kw">if</span> (sum == <span class="num">0</span>)
-{
-    <span class="kw">this</span>.ProceedSendMail = <span class="kw">false</span>;   <span class="cm">// 0 元退款不寄信</span>
-    <span class="kw">return</span>;
-}</pre>
-</div>
+<div class="srf-diagram" role="img" aria-label="SQL Server Agent 透過預存程序篩選已完成的退款單，按訂單群組建立 NMQ 任務。SendTemplateMail 使用退款完成模板服務檢查寄送條件並寄信。">
+```mermaid
+flowchart TD
+    A[SQL Server Agent 定時執行<br/>Batch_ERPDB_RefundRequestAndGoodsFinishMail] --> B[ERPDB.dbo.csp_RefundRequestFinishMail<br/>查 RefundRequest 並按訂單群組加總]
+    B -->|群組退款合計大於 0| C[NMQV2DB.dbo.Task<br/>SendTemplateMail 任務]
+    C --> D[NMQ SendTemplateMailProcess<br/>依 RefundRequestFinish 模板分派]
+    D --> E[ERP RefundRequestFinishV2MailService<br/>檢查通知設定並依群組與時間查退款單]
+    E -->|符合寄送條件| Y[SendTemplateMailProcess 寄出退款完成信]
+    E -->|不符合寄送條件| N[結束任務]
+```
 </div>
 
-<div class="srf-callout danger">
-<span class="srf-icon">🚫</span>
-<p>三者缺一都不會寄出退款完成通知信。</p>
-</div>
+<h3>SQL Server Agent 定期掃描退款單</h3>
+<p>SQL Server Agent 執行 <code>Batch_ERPDB_RefundRequestAndGoodsFinishMail</code>，呼叫 ERPDB 的 <code>csp_RefundRequestFinishMail</code>。DB 專案的排程定義為資料庫伺服器時間 10:01 至 21:01 每小時執行一次。另有 <code>Batch_ERPDB_RefundRequestAndGoodsFinishMail_MidNight</code>，每天 09:09 以一小時為單位處理夜間時段。</p>
+<p>預存程序用 <code>RefundRequest_UpdatedDateTime</code> 篩選指定一小時內更新、有效且狀態為 <code>Finish</code> 的退款單，再透過 <code>OrderSlaveFlow</code> 依 <code>TradesOrderGroupCode</code> 分組。群組退款合計大於 0 時，才在 <code>NMQV2DB.dbo.Task</code> 建立一筆 <code>SendTemplateMail</code> 任務。任務帶入模板 <code>RefundRequestFinish</code>、訂單群組代碼和批次截止時間。</p>
+
+<h3>NMQ 準備並寄出退款通知</h3>
+<p><code>SendTemplateMailProcess</code> 根據模板名稱呼叫 ERP/BLV2 的 <code>RefundRequestFinishV2MailService</code>。這個服務用任務帶入的訂單群組與截止時間查詢該小時內的已完成退款。這次查詢使用 <code>RefundRequest_StatusUpdatedDateTime</code>。</p>
+<p>寄送前會驗證收件地址、商店與會員的通知設定，以及本次查到的退款金額。信件列出退款方式、商品、金額與訂單資訊，運費退款另列一項。</p>
+
+<ul>
+<li>商店設定：<code>IsSendMail()</code> 檢查 <code>ShopCustomDisableMailSettingEnum.DisableRefundFinish</code>。</li>
+<li>會員設定：<code>IVipMemberEmailNotificationService.IsSendMail(memberId, shopId, EmailNotificationEnum.TradesOrder)</code>。</li>
+<li>退款金額：<code>DoMailDataProcess</code> 加總 <code>RefundRequest_Amount</code>；總額為 0 時將 <code>ProceedSendMail</code> 設為 <code>false</code>。</li>
+</ul>
 
 </section>
 
