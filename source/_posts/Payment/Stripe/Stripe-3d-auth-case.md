@@ -53,7 +53,7 @@ flowchart TD
 | WebStoreDB | `TradesOrderThirdPartyPayment` 儲存本地第三方付款狀態，`OrderSlaveFlow` 儲存訂單子單的流程進度。 |
 | Redis | 保存 MWeb 結案時要讀取的 `PayProcessContextEntity`。這份上下文和 DB 的付款狀態各自存在。 |
 
-### 付款取消與本地結案
+### Stripe 付款已取消，WebStoreDB 付款紀錄仍待付款
 
 案例中的持卡人驗證失敗後，MWeb 透過 PMW 取消 Stripe 付款。Stripe 接受取消，接著 MWeb 寫入本地付款狀態時遇到資料庫交易例外。兩邊因此留下不同結果。
 
@@ -71,7 +71,7 @@ flowchart TD
 
 <section class="auth-section" id="s3d-2">
 
-<h2>事件時間軸</h2>
+<h2>Stripe 3D 驗證失敗與 MWeb 結案中斷的時間軸</h2>
 
 <div class="auth-graph" role="img" aria-label="驗證失敗後 Stripe 取消成功，本地付款資料寫入失敗，重查讀到已取消的狀態。">
 
@@ -85,7 +85,7 @@ flowchart TD
 
 </div>
 
-### 同一筆交易的紀錄
+### Stripe PaymentIntent 從建立、3D 驗證失敗到取消的紀錄
 
 | 時間 | 紀錄中的事件 |
 | --- | --- |
@@ -96,7 +96,7 @@ flowchart TD
 | `01:27:37.350` | Stripe Cancel API 成功。 |
 | `01:31:07.879` | 後續查詢讀到 `canceled`。 |
 
-### 資料庫交易中斷的位置
+### MWeb 寫入 `TradesOrderThirdPartyPayment` 時交易中斷
 
 事故紀錄中的堆疊顯示，MWeb 的 `CancelTradeOrder` 在寫入 `TradesOrderThirdPartyPayment` 時，Entity Framework 的 `SaveChanges()` 拋出 `TransactionException`。當時資料顯示本地付款仍為 `WaitingToPay`，子單仍為 `WaitingTo3DAuth`。這些紀錄能定位失敗的寫入，SQL 交易失效的底層原因仍待確認。
 
@@ -110,7 +110,7 @@ flowchart TD
 
 <span id="s3d-3"></span>
 
-<h2>驗證失敗後如何取消付款</h2>
+<h2>MWeb 如何在 3D 驗證失敗後取消 Stripe 付款</h2>
 
 <div class="auth-graph" role="img" aria-label="MWeb 收到付款失敗後，先檢查是否要取消 Stripe 付款，再執行 CancelTradeOrder。">
 
@@ -125,7 +125,7 @@ flowchart TD
 
 </div>
 
-### PMW 怎麼翻譯 Stripe 查詢結果
+### PMW 將 Stripe `PaymentIntent` 查詢結果轉成 `ReturnCode`
 
 `StripePlugin.GetThirdPartyQueryPaymentDetail` 讀 `PaymentIntent.status` 和付款錯誤，把 Stripe 查詢結果轉為 MWeb 使用的 `ReturnCode`。
 
@@ -138,7 +138,7 @@ flowchart TD
 
 原始事故文稿提到 `9999`。目前核對的常數中，`9999` 是 `UnknownException`，上表的 `9001` 則來自 `canceled` 落入的查詢分支。兩個值各有定義，事故當時實際傳回哪個數字仍需比對原始回應。
 
-### MWeb 什麼時候送取消請求
+### MWeb 何時透過 PMW 取消 Stripe PaymentIntent
 
 MWeb 收到 `Failed` 後，`StripePayChannelService.IsRequiredCancelPaymentRequestOnReturnFailed` 檢查 `ExtendInfo` 裡的兩項欄位。
 
@@ -147,7 +147,7 @@ MWeb 收到 `Failed` 後，`StripePayChannelService.IsRequiredCancelPaymentReque
 
 兩項都成立，`FinishPayment` 才透過 PMW 送出 Stripe Cancel。案例中的 `canceled` 是這次取消後的 PaymentIntent 狀態。 [Stripe PaymentIntent 生命週期](https://docs.stripe.com/payments/paymentintents/lifecycle) · [Stripe 取消 PaymentIntent](https://docs.stripe.com/api/payment_intents/cancel)
 
-### MWeb 接著怎麼結案
+### MWeb 透過 `CancelTradeOrder` 更新付款狀態並取消訂單
 
 在這條 `Failed` 路徑，`CancelTradeOrder` 先嘗試將第三方付款狀態寫成 `Fail`。寫入後才繼續取消訂單群組，處理外部購物金、點數、活動配額和符合條件的還券。本案記錄的例外落在付款狀態寫入階段，因此後續查詢仍可能看到本地付款是 `WaitingToPay`。
 
@@ -159,7 +159,7 @@ MWeb 收到 `Failed` 後，`StripePayChannelService.IsRequiredCancelPaymentReque
 
 <section class="auth-section" id="s3d-5">
 
-<h2>後續由誰重查付款</h2>
+<h2>SQL Server Agent、NMQ 與 MWeb 如何重查付款</h2>
 
 <div class="auth-graph" role="img" aria-label="SQL Server Agent 建立 NMQ 重查任務，MWeb 取得 Redis 付款上下文後才向 Stripe 查詢。">
 
@@ -174,7 +174,7 @@ flowchart TD
 
 </div>
 
-### SQL Server Agent 與 NMQ 的分工
+### SQL Server Agent 建立 `ThirdPartyPaymentReCheck` 任務，NMQ 執行
 
 | 角色 | 查核到的行為 |
 | --- | --- |
@@ -184,7 +184,7 @@ flowchart TD
 
 事故堆疊指向 `InternalFinishPayment`。這個入口會以 Worker 模式執行 `FinishPayment`，但單憑堆疊無法區分該次呼叫來自 NMQ 或獨立 Worker。
 
-### 重查遇到的兩種結果
+### MWeb 重查遇到 Stripe `canceled` 或 Redis 缺資料時怎麼處理
 
 | MWeb 重查到哪一步 | 實際行為 |
 | --- | --- |
@@ -199,7 +199,7 @@ flowchart TD
 
 <section class="auth-section" id="s3d-6">
 
-<h2>現有逾時路徑與人工補處理</h2>
+<h2>MWeb 付款逾時流程與人工補處理</h2>
 
 <div class="auth-graph" role="img" aria-label="MWeb 依 PMW 回傳碼分流，Expired 進入逾時處理，Worker 的待付款另檢查時間，9001 維持處理中。">
 
@@ -214,19 +214,19 @@ flowchart TD
 
 </div>
 
-### 哪些回應會走逾時處理
+### 哪些 PMW 回傳碼會讓 MWeb 進入付款逾時處理
 
 - **`2001`（`Expired`）**。`FinishPayment` 直接呼叫 `DoProcessOnReturnForTimeoutTradesOrder`。這個分支沒有再呼叫 Stripe Cancel。
 - **Worker 查到 `WaitingToPay` 或 `Authorized`**。MWeb 先比對該付款方式的逾時設定。超時後，會依付款通道設定決定是否送取消請求，再進入逾時處理。
 - **本案重查的 `9001`**。即使從 Worker 入口呼叫，也會走預設分支回傳處理中。重新查詢本身不會讓它進入逾時處理。
 
-### 逾時後誰做哪一段結案
+### MWeb 處理付款逾時並建取消單，`CancelOrderProcess` 接續補償
 
 1. MWeb 將 `TradesOrderThirdPartyPayment` 更新為 `Timeout`，接著取消外部購物金扣除。
 2. `CancelRequestService.CreateCancelRequest` 依訂單子單建立 `WebStoreDB.dbo.CancelRequest`，MWeb 再更新 `OrderSlaveFlow`。
 3. 後續 `CancelOrderProcess` 處理補庫存、退點與退券。
 
-### 事故當時的人工補處理
+### 事故紀錄提出重查付款與追蹤點數、優惠券補償
 
 事故紀錄提出讓 Re-Check 再檢查訂單，並追蹤補還點數、優惠券與轉單。紀錄可支持這是處理方向。個別補償是否完成、實際由哪個入口觸發，需看後續處理紀錄。排查已取消的付款時，先對照 Stripe 付款、WebStoreDB 狀態、取消申請單及已經完成的補償，再決定要補哪些項目。
 
@@ -238,7 +238,7 @@ flowchart TD
 
 <section class="auth-section" id="s3d-8">
 
-<h2>修正提案：辨識終態與接續結案</h2>
+<h2>Stripe 取消狀態與 MWeb 接續結案的修正提案</h2>
 
 <div class="auth-graph" role="img" aria-label="提案由重查辨認 Stripe 已取消，接續本地結案，記錄並補做尚未完成的補償。">
 
@@ -252,27 +252,27 @@ flowchart TD
 
 </div>
 
-### 提案一：把 Stripe 的取消終態交給 MWeb 處理
+### 提案一將 Stripe `canceled` 轉成 MWeb 可處理的 `Expired`
 
 可在 `StripePlugin.GetThirdPartyQueryPaymentDetail` 對 `canceled` 回傳 `2001`（`Expired`），並保留原始 Stripe 狀態。依目前 MWeb 分支，這會進入本地逾時處理。這項變更需先確認其他使用同一外掛的呼叫端是否也接受 `Expired`，並確認它們對本地逾時狀態、建單和通知的預期。
 
-### 提案二：依失敗位置接續本地結案
+### 提案二依付款狀態及補償紀錄續跑本地結案
 
-#### 付款狀態寫入前後的差別
+#### `Fail` 或 `Timeout` 寫入前後的結案接續條件
 
 | 中斷位置 | 後續查詢與接續條件 |
 | --- | --- |
 | `Fail` 或 `Timeout` 寫入前 | 若本地仍待付款，而且付款上下文仍在，`FinishPayment` 可重新查 Stripe。這是本案記錄所見的方向。 |
 | `Fail` 或 `Timeout` 已寫入，後續步驟中斷 | 再次執行 `FinishPayment` 會因付款已非 `WaitingToPay` 而在查 Stripe 前拋出 `NotWaitingToPay`。需要能依資料庫紀錄接手的結案流程。 |
 
-#### 讓結案工作可以安全重跑
+#### 用各步驟的執行紀錄接續建單與補償
 
 | 做法 | 要處理的問題 |
 | --- | --- |
 | 記錄各步驟的執行結果 | 寫入付款狀態、歸還點數和建取消單各有完成記錄。重跑時讀取記錄並接續未完成的工作。若外部操作完成後、進度寫入前中斷，還需能用原操作識別核對結果。 |
 | 讓執行端辨認同一筆操作 | 取消申請依子單核對既有工作，外部購物金、點數與券各用穩定的業務識別。併發時仍需由資料庫唯一性或下游的冪等機制防止重複執行。 |
 
-### 如何驗證提案
+### 驗證 Stripe 取消終態與本地結案重跑
 
 - 用本案的 `canceled` 加本地 `WaitingToPay` 驗證終態轉換，確認只接續本地處理。
 - 分別在付款狀態寫入前後、建立取消申請與執行補償後驗證重跑，觀察是否能接續未完成的工作。

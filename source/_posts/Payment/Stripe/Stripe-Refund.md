@@ -70,7 +70,7 @@ flowchart TD
 | 3. 撤銷資金轉移 | `POST /v1/transfers/{transferId}/reversals` | `DestinationCharge`。撤銷金額使用這筆退款金額。 |
 | 4. 退給持卡人 | `POST /v1/refunds` | 前面適用的步驟正常返回後，才送出退款。 |
 
-### 兩種付款方式的操作差異
+### DirectCharge 與 DestinationCharge 的退款帳號及轉帳撤銷
 
 | 付款方式 | 查付款與退給持卡人的帳號 | Transfer Reversal | API 呼叫數 |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ flowchart TD
 
 <section class="sr-section" id="srf-3">
 
-<h2>退款欄位與金額單位</h2>
+<h2>ERP 退款請求欄位與 Stripe 金額單位</h2>
 
 <div class="sr-graph" role="img" aria-label="ERP 的退款單、付款資料、銷售子單及退款來源共同決定送往 Stripe 的退款與手續費金額。">
 
@@ -101,7 +101,7 @@ flowchart TD
 
 </div>
 
-### 欄位從哪裡來
+### ERP 組裝 Stripe 退款請求的欄位來源
 
 | 欄位 | ERP 端來源 | 外掛用途 |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ flowchart TD
 | `payment_flow`、`stripe_account` | `StripePayChannelService.GetRefundFlowAndSubAccount` | 對應 `StripePaymentFlow`、`SubAccount`。外掛用它們決定查付款與退款時的帳號。 |
 | `is_refund_application_fee`、`application_fee_amount` | `StripePayChannelService.GetRefundExtendInfo` | 對應 `RefundPaymentExtendInfo` 的旗標與金額，用於手續費退款。 |
 
-### 付款流向和子帳號缺資料時怎麼取
+### ERP 如何依付款紀錄選用付款流向與子帳號
 
 ERP 先讀這筆交易的 `SalesOrderThirdPartyPayment_Info`，再依缺少的資料決定各欄位的來源。
 
@@ -120,7 +120,7 @@ ERP 先讀這筆交易的 `SalesOrderThirdPartyPayment_Info`，再依缺少的�
 | 有 `Info`，但 `PaymentFlow` 為空 | `DirectCharge` | 交易的 `SubAccount` |
 | 整欄 `Info` 為空 | `DirectCharge` | ShopDefault 的子帳號 |
 
-### 金額怎麼送到 Stripe
+### `StripePlugin` 將退款金額轉為最小貨幣單位
 
 `StripePlugin.AmountConvert` 使用 `Math.Floor(amount * 100)`，再把結果轉成字串。Stripe 依交易幣別接收最小貨幣單位，這個乘以 100 的實作對應兩位小數幣別。 [Stripe 貨幣金額規則](https://docs.stripe.com/currencies#specify-amounts-in-api-requests)
 
@@ -156,13 +156,13 @@ flowchart TD
 - **查付款、退給持卡人**。外掛用 `Stripe-Account: {subAcct}` 指定原付款的子帳號。
 - **退 Application Fee**。平台用自己的帳號執行，款項退回原先被收費的子帳號。
 
-### Stripe API 執行順序
+### DirectCharge 退款的 Stripe API 呼叫順序
 
 - **第 1 步**。用 `GET /v1/payment_intents/{transactionId}` 讀取 `charges.data` 中唯一的 Charge。
 - **第 2 步（有退手續費時）**。用 `charge.ApplicationFee` 呼叫 Fee Refund API。
 - **第 4 步**。用 `POST /v1/refunds` 送出 `charge.id` 和退款金額。
 
-### 金額範例
+### DirectCharge 的持卡人退款與 Application Fee 金額範例
 
 子帳號退持卡人 HKD 100 時，執行第 1、4 步。若平台也要退子帳號 HKD 3 的 Application Fee，會在中間執行第 2 步。
 
@@ -191,14 +191,14 @@ flowchart TD
 
 付款的 Charge 建在平台帳號，款項透過 Transfer 轉給子帳號。退款時，平台先收回此次退款對應的轉帳金額，再由平台帳號退給持卡人。 [Stripe Destination Charges 退款](https://docs.stripe.com/connect/destination-charges?platform=web&ui=stripe-hosted#issue-refunds)
 
-### Stripe API 執行順序
+### DestinationCharge 退款的 Stripe API 呼叫順序
 
 1. 用 `GET /v1/payment_intents/{transactionId}` 在平台帳號下查付款。Charge 提供後續使用的 `ApplicationFee`、`Transfer` 和 `id`。
 2. 需要退手續費時，使用 `charge.ApplicationFee` 在平台帳號下建立 Fee Refund。
 3. 用 `POST /v1/transfers/{transferId}/reversals` 對 `charge.Transfer` 撤銷本次退款金額，由子帳號收回平台。
 4. 用 `POST /v1/refunds` 在平台帳號下對 `charge.id` 退給持卡人。
 
-### 金額範例
+### DestinationCharge 的轉帳撤銷與退款金額範例
 
 若平台要退持卡人 HKD 100，外掛撤銷的轉帳金額也是 HKD 100。若 ERP 還指定退 HKD 3 的 Application Fee，會先完成第 2 步的 Fee Refund，再執行第 3、4 步。
 
@@ -225,18 +225,18 @@ flowchart TD
 
 </div>
 
-### ERP 計算手續費金額
+### `StripePayChannelService` 計算本次 Application Fee 退款金額
 
 | 情境 | `StripePayChannelService` 的計算或判斷 |
 | --- | --- |
 | 一般退款 | 用 `RefundRequest_Amount` 乘以銷售子單 `SalesOrderSlave_SCMSalesFeeRate`，四捨五入至小數點後兩位。金額或費率為 0 時回傳 0。其他情況若計算結果不大於 0，回傳 0.01。 |
 | 退貨子單有未作廢補收單 | 檢查「退款額＋補收額」等於銷售子單總支付額，再以總支付額的手續費減掉補收額的手續費。 |
 
-### ERP 決定是否開啟退手續費旗標
+### ERP 依退款來源決定 Application Fee 退款旗標
 
 一般退款會開啟旗標。若來源是 `SalesOrderFee`，銷售子單日期自 2020-07-01 起，或商店列於 `Charge.SalesOrderFee.Shop`，才開啟旗標。
 
-### 外掛送出手續費退款
+### `StripePlugin` 何時呼叫 Stripe Fee Refund API
 
 Stripe 外掛在兩項條件都成立時送出手續費退款。
 
@@ -281,7 +281,7 @@ flowchart TD
 | `refund_application_fee` | 固定為 `false`。 |
 | `metadata[request_id]` | PaymentMiddleware 請求的 `RequestId`，用於關聯請求。 |
 
-### 外掛回傳值與 ERP 回寫
+### ERP 依 `StripePlugin` 回傳結果更新 `RefundRequest`
 
 | 外掛遇到的結果 | `ReturnCode` 與後續處理 |
 | --- | --- |
@@ -289,7 +289,7 @@ flowchart TD
 | `ApiException` 或 `ArgumentNullException` | `4000`（`RefundFailed`）。ERP 將退款單更新為 `RefundRequestFail` 並記錄回應訊息。Stripe API 例外可能發生在任何一步。 |
 | 其他例外 | 記錄後往上拋。若 `charges.data` 是空集合或含多筆，`.Single()` 會拋 `InvalidOperationException`，走這條路徑。 |
 
-### Stripe 端退款狀態
+### 用 Stripe 退款 ID 查退款物件的 `status`
 
 Stripe 退款物件的 `status` 表示 Stripe 端的處理進度，也可能是 `pending`。這個版本的外掛以 API 正常返回及 `response.id` 建立 `Success` 回應。要確認 Stripe 端結果，可用 ERP 記下的退款 ID 查退款物件。 [Stripe Refund 物件](https://docs.stripe.com/api/refunds/object)
 
@@ -317,7 +317,7 @@ flowchart TD
 
 </div>
 
-### 紀錄能確認的金額
+### 退款 Job 紀錄可核對退款額與 Application Fee 計算結果
 
 | 退款 Job 的紀錄 | 值 |
 | --- | --- |
@@ -328,14 +328,14 @@ flowchart TD
 
 以退款額乘上費率得 `210.186`，依 ERP 規則四捨五入為 `210.19`，與紀錄一致。
 
-### 依退費旗標推演 API 路徑
+### 依 Application Fee 退款旗標推演 Stripe API 路徑
 
 兩條路徑都是依外掛實作推演，並假設各步正常返回。
 
 - **旗標開啟**。查 PaymentIntent，退 Application Fee，再撤銷 Transfer，最後送出持卡人退款。
 - **旗標關閉**。查 PaymentIntent 後直接撤銷 Transfer，再送出持卡人退款。
 
-### 到哪裡查實際結果
+### 比對 ERP、PaymentMiddleware 與 Stripe 確認退款結果
 
 | 查什麼 | 到哪裡看 |
 | --- | --- |
@@ -365,7 +365,7 @@ flowchart TD
 
 </div>
 
-### 兩次執行各停在哪裡
+### 首輪停在 Transfer Reversal，重跑停在 Fee Refund
 
 | 執行紀錄 | 結果 |
 | --- | --- |
@@ -374,14 +374,14 @@ flowchart TD
 
 Stripe 回應中的 `7.36` 是重跑當下的**剩餘可退額**。
 
-### 人工如何確認要補做哪一步
+### 比對 Stripe 操作紀錄，確認要補做的退款步驟
 
 1. 依 Fee ID、Transfer ID 和 Charge ID 比對三類 Stripe 操作紀錄，找出已完成的操作。
 2. 確認尚未完成的操作，再決定要補做哪些步驟。
 
 這個案例人工補做 Transfer Reversal 和持卡人退款後，退款狀態恢復正常。
 
-### 改善方向：從未完成的步驟續跑
+### Stripe 外掛續跑提案（依紀錄接續未完成的退款步驟）
 
 現行外掛依序發出寫入請求，後一步失敗時，先前成功的 Stripe 操作仍然有效。可為每個寫入步驟保留執行結果與獨立的冪等鍵，讓系統根據紀錄接續尚未完成的操作。 [Stripe 冪等請求](https://docs.stripe.com/api/idempotent_requests)
 
