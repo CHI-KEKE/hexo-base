@@ -146,7 +146,9 @@ flowchart TD
   class D2 focus
 {% endmermaid %}
 </div>
-<p>退貨頁使用 TS 原始資料與 <code>OrderSlaveFlow</code> 異動，算出目前可退的件數與金額。會員訂單明細則讀取 <code>RefundRequest</code>，整理已建立的退款紀錄。</p>
+<p>「我想退一件，這筆還剩多少能退？」我開了退貨頁，又點進會員訂單明細。兩個頁面同時翻單，我卻先得弄清楚它們各自在查什麼。</p>
+<p>退貨頁把商品子單 TS 的原始資料攤開，拿 <code>OrderSlaveFlow</code> 的異動逐筆對帳，先算出我現在還能退幾件、金額剩多少。</p>
+<p>「上次退的那筆也算進去了嗎？」我轉頭問會員訂單明細。它把 <code>RefundRequest</code> 往前一推：「已經建立的退款單，到我這裡看。」一張訂單，眼前先分成「還能退多少」和「已經退過什麼」兩本帳。</p>
 <div class="srf-table-scroll"><table>
 <thead>
 <tr>
@@ -190,8 +192,8 @@ flowchart TD
 {% endmermaid %}
 </div>
 <h3 id="如何算出這筆訂單剩下可退的數量與金額">如何算出這筆訂單剩下可退的數量與金額</h3>
-<p>退貨頁的 <code>GetDetail</code> 經由 <code>GetReturnGoodsRequestDetail</code> 取得退貨用訂單明細，並在 <code>GetMemberTradesOrderDetailForReverseFlow(..., ReturnGoodsRequest)</code> 中重算 TS。送出申請的 <code>CreateRequest</code> 也會再取一次退貨用明細。兩次都在 WebAPI 請求中執行。</p>
-<p>數量扣掉已取消、已退貨的件數；金額扣掉取消與退貨金額，再加上 <code>OrderSpreadsAmount</code>。它對應 <code>OrderSlaveFlow_OrderSpreadsAmount</code>：後台對待出貨 TS 操作「部分金額取消」時，系統將指定的金額轉成負數，加進這個欄位。</p>
+<p>我一開退貨頁，<code>GetDetail</code> 就請 <code>GetReturnGoodsRequestDetail</code> 取出退貨用明細，再交給 <code>GetMemberTradesOrderDetailForReverseFlow(..., ReturnGoodsRequest)</code> 重算 TS。我看完數字按送出，<code>CreateRequest</code> 又取了一次。「剛才不是算過了？」我問。退貨頁把重新取得的明細攤開：開頁時看到的數字，送出時還得再核對。</p>
+<p>「取消過幾件、退過幾件，我都看在眼裡。」<code>OrderSlaveFlow</code> 把異動紀錄攤開，件數和金額各扣各的。我以為對完帳了，它又推來 <code>OrderSpreadsAmount</code>：「加碼！還有後台先退的金額。」後台對待出貨的 TS 做「部分金額取消」時，指定金額會轉成負數，加進 <code>OrderSlaveFlow_OrderSpreadsAmount</code>；重算時，這個負數仍放在公式的加項。</p>
 <pre><code class="language-text">目前 Qty = 原始 Qty − CancelQty − ReturnGoodsQty
 目前 TotalPayment = 原始 TotalPayment − CancelTotalPayment
                      − ReturnGoodsTotalPayment + OrderSpreadsAmount
@@ -227,7 +229,7 @@ entity.TotalPayment = entity.TotalPayment
 <td>直接代入公式中的加項</td>
 </tr>
 </tbody></table></div>
-<p>例如原始數量 3 件，取消 1 件、退貨 1 件，目前剩 <code>3 − 1 − 1 = 1</code> 件。原始金額 900、取消 300、退貨 300，先退 50 元記為 <code>−50</code>，目前金額是 <code>900 − 300 − 300 + (−50) = 250</code>。</p>
+<p>假設原本買三件，取消一件、退貨一件，我掰著手指算出 <code>3 − 1 − 1 = 1</code>。金額這本帳又多一道：原始 900，取消扣 300、退貨扣 300，我剛想寫下 300，<code>OrderSlaveFlow</code> 又遞來先退的 50，欄位存的是 <code>−50</code>。最後變成 <code>900 − 300 − 300 + (−50) = 250</code>。我問「剩多少」，它連先退的那筆也算給我看。</p>
 </section></div></div>
 <!-- endtab -->
 
@@ -235,7 +237,7 @@ entity.TotalPayment = entity.TotalPayment
 <div class="srf">
 <div class="srf-container"><section id="srf-3">
 <div class="srf-section-head"><div class="srf-chip">03</div><h2>退款欄位</h2></div>
-<p>會員訂單明細頁會使用兩個退款金額欄位 <code>PartialRefundAmount</code>、<code>TotalRefundAmount</code>，以及控制退款資訊區塊是否顯示的 <code>ShowRefundInfo</code>。</p>
+<p>「現在剩多少我知道了。上次退的那筆在哪裡？」我回到會員訂單明細。它把 <code>PartialRefundAmount</code> 和 <code>TotalRefundAmount</code> 分開記，<code>ShowRefundInfo</code> 再決定退款區塊何時出現在畫面上。</p>
 <div class="srf-diagram " role="img" aria-label="會員訂單查詢在 ArrangeRefundInfo 中以部分數量取消金額、先退的部分金額及商品退款單計算兩個退款欄位">
 {% mermaid %}
 flowchart TD
@@ -251,7 +253,7 @@ flowchart TD
 {% endmermaid %}
 </div>
 <h3 id="會員訂單明細如何計算兩種退款金額">會員訂單明細如何計算兩種退款金額</h3>
-<p>會員查看一般訂單明細時，<code>MemberTradesOrderController.GetDetail</code> 會進入 <code>ArrangeRefundInfo</code>，在同步查詢中整理退款欄位。</p>
+<p><code>MemberTradesOrderController.GetDetail</code> 把查詢交給 <code>ArrangeRefundInfo</code>。我指著兩個退款金額問：「上次那筆放哪裡？」它攤開兩本帳：部分取消和先退金額歸 <code>PartialRefundAmount</code>；這筆 TS 已建立的商品退款單，歸 <code>TotalRefundAmount</code>。</p>
 <div class="srf-table-scroll"><table>
 <thead>
 <tr>
@@ -272,22 +274,22 @@ flowchart TD
 </tr>
 </tbody></table></div>
 <h3 id="部分退款金額從哪裡來">部分退款金額從哪裡來</h3>
-<p>會員訂單明細頁會用兩種紀錄計算 <code>PartialRefundAmount</code>。</p>
+<p>我追著 <code>PartialRefundAmount</code> 那欄看。<code>ArrangeRefundInfo</code> 先翻先退金額，再翻部分取消的件數，兩邊都有各自的紀錄。</p>
 <p><strong>先退一部分金額</strong></p>
-<p>例如商品仍要出貨，商店決定先退 200 元：</p>
+<p>商店還要出貨，後台卻先退 200 元。貨出得去，錢反而先退回來。「這是怎麼記的？」我看它把待出貨的 TS 叫出來，這次動的是金額，商品仍留在單上。</p>
 <ol>
-<li>後台對待出貨的 TS 執行「部分金額取消」，輸入 200 元。</li>
-<li><code>RechargeReceiptService.CreatePartialAmount</code> 建立 <code>OrderSpreads</code> 類型的 <code>RechargeReceipt</code>，金額記為 <code>−200</code>。</li>
-<li><code>−200</code> 加進 ERPDB 的 <code>OrderSlaveFlow_OrderSpreadsAmount</code>，再同步到 WebStoreDB。欄位小於 0 時，<code>IsExistsOrderSpreadAmount = true</code>。</li>
+<li>後台對待出貨的 TS 選「部分金額取消」，把 200 元填進去。</li>
+<li><code>RechargeReceiptService.CreatePartialAmount</code> 建立 <code>OrderSpreads</code> 類型的 <code>RechargeReceipt</code>。我看到金額是 <code>−200</code>，差點把它看成還要再付 200；後台指著剛填的退費金額：「負號記的是這次先退。」</li>
+<li><code>−200</code> 加進 ERPDB 的 <code>OrderSlaveFlow_OrderSpreadsAmount</code>，隨後同步到 WebStoreDB。會員訂單明細一看欄位小於 0，就把 <code>IsExistsOrderSpreadAmount = true</code> 帶進退款欄位的判斷。</li>
 </ol>
 <p><strong>只取消部分件數</strong></p>
-<p><code>IsPartialQtyCancel(CancelQty, Qty)</code> 比較取消數量與原始購買數量：</p>
+<p>「只按取消一件，能不能叫部分取消？」<code>IsPartialQtyCancel(CancelQty, Qty)</code> 把取消的件數和原始購買件數排在一起。取消數量得大於零，又得小於原始購買件數，才輪得到部分取消旗標出場。</p>
 <ul>
-<li><code>CancelQty = 0</code> → <code>IsExistsPartialQtyCancel = false</code></li>
-<li><code>0 &lt; CancelQty &lt; Qty</code> → <code>IsExistsPartialQtyCancel = true</code></li>
+<li><code>CancelQty = 0</code>，一件都沒取消，<code>IsExistsPartialQtyCancel = false</code>。</li>
+<li><code>0 &lt; CancelQty &lt; Qty</code> 還有商品留在單上，<code>IsExistsPartialQtyCancel = true</code>。</li>
 </ul>
 <h3 id="何時顯示退款資訊區塊">何時顯示退款資訊區塊</h3>
-<p><code>ShowRefundInfo</code> 控制退款資訊區塊是否顯示。狀態為 <code>RefundProcessing</code>、<code>RefundFinish</code>、<code>RefundFail</code>，或上述任一部分退款旗標為 true 時，就會顯示。</p>
+<p>「兩筆帳都有了，畫面會顯示嗎？」我去看 <code>ShowRefundInfo</code>。訂單狀態只要是 <code>RefundProcessing</code>、<code>RefundFinish</code> 或 <code>RefundFail</code>，退款區塊就會出現；兩個部分退款旗標有任一個為 true，也會顯示。</p>
 </section></div></div>
 <!-- endtab -->
 
@@ -295,7 +297,7 @@ flowchart TD
 <div class="srf">
 <div class="srf-container"><section id="srf-4">
 <div class="srf-section-head"><div class="srf-chip">04</div><h2>運費</h2></div>
-<p>退貨頁讀取商店運費規則；會員訂單明細頁查詢運費退款紀錄，決定是否顯示運費退款資訊。</p>
+<p>商品金額對完，我的雜念還沒完：訂單收的運費呢？退貨頁拿出商店的運費規則；會員訂單明細則去找運費有沒有退款單。同一筆運費，兩個頁面查的是不同階段。</p>
 <div class="srf-diagram " role="img" aria-label="退貨頁讀運費規則；會員訂單查 ERPDB 的 SalesOrderFee 退款單並決定是否顯示">
 {% mermaid %}
 flowchart TD
@@ -309,7 +311,7 @@ flowchart TD
 {% endmermaid %}
 </div>
 <h3 id="退貨頁如何取得商店的運費規則">退貨頁如何取得商店的運費規則</h3>
-<p>退貨頁的 <code>GetMemberTradesOrderDetailForReverseFlow</code> 會執行 <code>ArrangeShippingFeeType</code>，取得 <code>ShopShippingType_FeeTypeDef</code>，包含以下類型：</p>
+<p>「哪有什麼一口價？我得先看這家店怎麼收。」退貨頁跑 <code>GetMemberTradesOrderDetailForReverseFlow</code> 時，叫 <code>ArrangeShippingFeeType</code> 把 <code>ShopShippingType_FeeTypeDef</code> 拿出來。五種規則各有自己的算法。</p>
 <ul>
 <li><code>Fixed</code> 是固定運費</li>
 <li><code>Free</code> 是免運</li>
@@ -318,9 +320,9 @@ flowchart TD
 <li><code>WeightBilling</code> 是依重量計費</li>
 </ul>
 <h3 id="會員訂單明細如何顯示運費退款">會員訂單明細如何顯示運費退款</h3>
-<p>一張 TM 的運費可能掛在任一筆 TS 上。<code>ArrangeRefundInfo</code> 先用 TM Code 找出掛載運費的 TS Code，再查這筆 TS 是否有 <code>SourceDef = SalesOrderFee</code> 的 <code>RefundRequest</code>。</p>
-<p><code>ArrangeRefundInfo</code> 計算商品退款總額時會略過運費退款單；找到運費退款單後，則把 <code>tm.ShowShippingFeeRefundInfo</code> 設為 true，讓畫面顯示運費退款資訊。</p>
-<p>運費退款單可從以下兩個 ERP 入口建立：</p>
+<p>「運費掛在哪件？」我指著整張訂單。<code>ArrangeRefundInfo</code> 先拿這張 TM 的 TM Code 找掛運費的 TS Code，運費可能掛在其中任一筆 TS 上。找到那一筆，它立刻拿 TS Code 去翻 <code>SourceDef = SalesOrderFee</code> 的 <code>RefundRequest</code>。</p>
+<p>「商品退款總額把運費和有的沒的也算進去？」我看見運費退款單，正要往商品那本帳塞，<code>ArrangeRefundInfo</code> 把兩本帳分開：商品退款總額略過 <code>SalesOrderFee</code>，運費退款資訊則在 <code>tm.ShowShippingFeeRefundInfo</code> 設為 true 後顯示。</p>
+<p>「那運費退款單又是誰開的？」ERP 把入口指出來。一邊是後台人員按退費，另一邊是請款排程翻到符合條件的全取消訂單。兩邊開出的運費單都會寫進 <code>ERPDB.dbo.RefundRequest</code>。</p>
 <div class="srf-table-scroll"><table>
 <thead>
 <tr>
@@ -355,7 +357,7 @@ flowchart LR
 {% endmermaid %}
 </div>
 <h3 id="送出退貨申請時如何檢查商品與部分退貨資格">送出退貨申請時如何檢查商品與部分退貨資格</h3>
-<p><code>ReturnGoodsRequestV2Controller.CreateRequest</code> 會進入 <code>ReturnGoodsRequestService.CreateReturnGoodsRequest</code>。先檢查選取的 TS、退貨原因與可退條件；通過後，再按下表順序檢查能否部分退貨。涉及未攤提活動時，也會檢查勾選組合。</p>
+<p>金額查清楚，我勾了一件、填完原因，按下送出。<code>ReturnGoodsRequestV2Controller.CreateRequest</code> 把申請交給 <code>ReturnGoodsRequestService.CreateReturnGoodsRequest</code>。選取的 TS、退貨原因與商品資格像迎賓小組，申請才進門就先被逐一核對；接著還要檢查能否部分退貨。碰到未攤提活動，驗證還會攤開我選的商品組合；少勾同組必須一起退的商品，申請就停在這一關。</p>
 <div class="srf-table-scroll"><table>
 <thead>
 <tr>
@@ -367,35 +369,35 @@ flowchart LR
 <tbody><tr>
 <td>1</td>
 <td><code>IsPartialReturnBlockedByGiftCard()</code> 為 true</td>
-<td>拋出「禮物卡不允許部分退貨」</td>
+<td>「先停，這張是受限制的禮物卡。」驗證把申請擋在第一關，拋出「禮物卡不允許部分退貨」。</td>
 </tr>
 <tr>
 <td>2</td>
 <td>商店 <code>IsPartialReturnGoodsEnabled</code> 為 true</td>
-<td>此項檢查通過</td>
+<td>商店把開關亮給驗證看，部分退貨這一關放行。</td>
 </tr>
 <tr>
 <td>3</td>
 <td>沒有活動，也沒有加價購</td>
-<td>此項檢查通過</td>
+<td>活動和加價購兩項都沒有，這項檢查通過。</td>
 </tr>
 <tr>
 <td>4</td>
 <td>所有 TS 的 <code>HasPartialReturn</code> 都為 true</td>
-<td>此項檢查通過</td>
+<td>驗證把 TS 一張張點過，每一張都允許部分退貨，這項通過。</td>
 </tr>
 <tr>
 <td>5</td>
 <td>沒有選到「不可部分退但可退貨」的 TS</td>
-<td>此項檢查通過</td>
+<td>沒有選到受部分退貨限制的商品，這項檢查通過。</td>
 </tr>
 <tr>
 <td>6</td>
 <td>選到上述 TS，卻漏選同組其他必須一起退的 TS</td>
-<td>拋出「不允許部分退貨」；沒有漏選則通過</td>
+<td>驗證點名同組必須一起退的 TS，發現清單上少了一筆，就拋出「不允許部分退貨」。必須同退的商品到齊時，這項檢查通過。</td>
 </tr>
 </tbody></table></div>
-<p>通過 <code>ValidatePartialReturn</code> 後，申請還會檢查組合商品、加價購等條件。商店的部分退貨開關由 <code>ArrangeShopPartialSetting</code> 取得。</p>
+<p>「我過了吧？」<code>ValidatePartialReturn</code> 把這關放過去，後頭的組合商品、加價購還在等著檢查。剛才商店的開關是 <code>ArrangeShopPartialSetting</code> 拿來的，現在輪到申請繼續往下走。</p>
 </section></div></div>
 <!-- endtab -->
 
@@ -422,7 +424,7 @@ flowchart TD
 {% endmermaid %}
 </div>
 <h3 id="退貨申請如何連到-erp-退貨明細與退款單">退貨申請如何連到 ERP 退貨明細與退款單</h3>
-<p>WebStoreDB 與 ERPDB 各有一張 <code>ReturnGoodsRequest</code>，跨庫匯入沿用同一個申請 Id。會員查退款時，另外從 <code>ERPDB.dbo.RefundRequest</code> 取得退款紀錄。</p>
+<p>退貨申請的 Id 從 WebStoreDB 一路帶到 ERPDB，兩邊的 <code>ReturnGoodsRequest</code> 都認同一串。等我問「那退款單呢？」會員訂單明細轉手拿 TS Code 去 <code>ERPDB.dbo.RefundRequest</code> 找。兩個號碼到這裡各有各的工作。</p>
 <div class="srf-table-scroll"><table>
 <thead>
 <tr>
@@ -433,41 +435,41 @@ flowchart TD
 </thead>
 <tbody><tr>
 <td><code>WebStoreDB.dbo.TradesOrderSlave</code></td>
-<td>原始商品子單</td>
+<td>退貨頁先從這張商品子單翻出原始資料。</td>
 <td>TS Id、TS Code</td>
 </tr>
 <tr>
 <td><code>WebStoreDB.dbo.OrderSlaveFlow</code></td>
-<td>狀態、數量／金額異動及關聯 Id</td>
+<td>商品後來取消、退貨，件數或金額動過幾次，退貨頁到這裡翻異動和關聯 Id。</td>
 <td><code>OrderSlaveFlow_TradesOrderSlaveId</code>、<code>OrderSlaveFlow_ReturnGoodsRequestId</code>、<code>OrderSlaveFlow_ReturnGoodsOrderSlaveId</code></td>
 </tr>
 <tr>
 <td><code>WebStoreDB.dbo.ReturnGoodsRequest</code></td>
-<td>前台建立的退貨申請</td>
+<td>會員送出後，前台把退貨申請和它的 Id 放在這裡。</td>
 <td><code>ReturnGoodsRequest_Id</code>、<code>ReturnGoodsRequest_TradesOrderSlaveId</code></td>
 </tr>
 <tr>
 <td><code>ERPDB.dbo.OrderSlaveFlow</code></td>
-<td>ERP 端的流程狀態與退貨明細關聯</td>
+<td>ERP 往自己的流程表看狀態，也從這裡追到退貨明細。</td>
 <td><code>OrderSlaveFlow_ReturnGoodsRequestId</code>、<code>OrderSlaveFlow_ReturnGoodsOrderSlaveId</code></td>
 </tr>
 <tr>
 <td><code>ERPDB.dbo.ReturnGoodsRequest</code></td>
-<td>從 WebStoreDB 匯入、供 NMQV2 轉單的申請</td>
+<td>跨庫匯入後，NMQV2 拿著相同的申請 Id 來這裡接單。</td>
 <td><code>ReturnGoodsRequest_Id</code></td>
 </tr>
 <tr>
 <td><code>ERPDB.dbo.ReturnGoodsOrderSlave</code></td>
-<td>ERP 退貨處理明細</td>
+<td>ERP 把建好的退貨明細放在這張表。</td>
 <td>由 <code>OrderSlaveFlow_ReturnGoodsOrderSlaveId</code> 指向</td>
 </tr>
 <tr>
 <td><code>ERPDB.dbo.RefundRequest</code></td>
-<td>退款來源、狀態與金額</td>
+<td>會員訂單明細拿 TS Code 來翻退款來源、狀態與金額。</td>
 <td><code>RefundRequest_TradesOrderSlaveCode</code>、<code>RefundRequest_SourceDef</code></td>
 </tr>
 </tbody></table></div>
-<p>前台 Repository <code>CreateReturnGoodsRequest</code> 會把新申請 Id 寫入 <code>OrderSlaveFlow_ReturnGoodsRequestId</code>，並將申請設為 <code>WaitingToTrans</code>。</p>
+<p>前台 Repository 的 <code>CreateReturnGoodsRequest</code> 把新申請 Id 寫進 <code>OrderSlaveFlow_ReturnGoodsRequestId</code>，再將申請設為 <code>WaitingToTrans</code>。「這串號碼何德何能，要陪申請走兩個資料庫？」我問。到了跨庫匯入，SQL Agent 用的還是同一串 Id，ERP 才能接上前台那張申請。</p>
 </section></div></div>
 <!-- endtab -->
 
@@ -514,10 +516,10 @@ flowchart TD
 </div>
 <h3 id="退貨申請如何跨庫並交給-nmqv2-處理">退貨申請如何跨庫並交給 NMQV2 處理</h3>
 <ol>
-<li><strong>前台建立申請。</strong> <code>ReturnGoodsRequestV2Controller.CreateRequest</code> 呼叫 Service，由 Repository 新增 <code>WebStoreDB.dbo.ReturnGoodsRequest</code>，狀態為 <code>WaitingToTrans</code>。</li>
-<li><strong>跨庫匯入。</strong> SQL Agent Job <code>NMQV2_ImportWebStoreDBRequestDataToERPDB</code> 呼叫 <code>csp_ImportWebStoreDBRequestDataToERPDB</code>，將申請寫入 <code>ERPDB.dbo.ReturnGoodsRequest</code>，沿用原本的 <code>ReturnGoodsRequest_Id</code>。</li>
-<li><strong>建立 NMQV2 Task。</strong> 同一支 Job 將 ERPDB 申請改為 <code>WaitingToProcess</code>，在 <code>NMQV2DB.dbo.Task</code> 建立 <code>ReturnGoodsOrderBatchInsert</code> 工作；<code>Task_Data</code> 是申請 Id 字串。</li>
-<li><strong>ERP 處理與回寫。</strong> <code>ReturnGoodsOrderBatchInsertProcess.DoJob</code> 用申請 Id 呼叫 <code>BatchInsertReturnGoodsOrder(id)</code>，建立退貨單與明細。完成後更新 ERPDB 申請狀態，並透過 <code>csp_SyncERPDBReturnGoodsRequestStatusToWebStoreDB</code> 同步回 WebStoreDB。</li>
+<li><strong>前台建立申請。</strong> 「這張送出了。」<code>ReturnGoodsRequestV2Controller.CreateRequest</code> 呼叫 Service，Repository 把申請寫進 <code>WebStoreDB.dbo.ReturnGoodsRequest</code>，留下 <code>WaitingToTrans</code> 和等著轉單的申請 Id。</li>
+<li><strong>跨庫匯入。</strong> SQL Agent Job <code>NMQV2_ImportWebStoreDBRequestDataToERPDB</code> 呼叫 <code>csp_ImportWebStoreDBRequestDataToERPDB</code>，把申請搬到 <code>ERPDB.dbo.ReturnGoodsRequest</code>。「號碼也要換嗎？」我問。它翻給我看，<code>ReturnGoodsRequest_Id</code> 還是前台那串。</li>
+<li><strong>建立 NMQV2 Task。</strong> 同一支 Job 將 ERPDB 申請改為 <code>WaitingToProcess</code>，在 <code>NMQV2DB.dbo.Task</code> 建立 <code>ReturnGoodsOrderBatchInsert</code>。「單子都進 ERP 了，還要把號碼交給誰？」我看 Worker 取出 <code>Task_Data</code>：裡頭就是那串申請 Id，接下來由它據此處理退貨。</li>
+<li><strong>ERP 處理與回寫。</strong> <code>ReturnGoodsOrderBatchInsertProcess.DoJob</code> 拿申請 Id 呼叫 <code>BatchInsertReturnGoodsOrder(id)</code>，建立退貨單與明細。ERPDB 將申請狀態改成 <code>Finish</code>，<code>csp_SyncERPDBReturnGoodsRequestStatusToWebStoreDB</code> 再把狀態送回 WebStoreDB。「我送出的那張申請呢？」我從前台追到 ERP 又追回前台，看到處理結果終於回來，差點淚崩。</li>
 </ol>
 </section></div></div>
 <!-- endtab -->

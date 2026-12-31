@@ -3,592 +3,275 @@ title: 定期購通知 Queue 設計
 date: 2026-10-08 11:42:00
 categories: Regular-Order
 top_img: https://pub-d7e550ef212547d888a6e01348459946.r2.dev/style/regular-purchase.png
-cover : https://pub-d7e550ef212547d888a6e01348459946.r2.dev/style/regular-purchase.png
+cover: https://pub-d7e550ef212547d888a6e01348459946.r2.dev/style/regular-purchase.png
 toc:
 toc_number:
-comments :
+comments:
 tags:
 ---
 
-{% tabs time %}
+{% tabs regular-notify-queue %}
 
-<!-- tab 需求 -->
+<!-- tab 全貌與對象 -->
 <style>
-.rqa{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;color:#1a1a2e;background:#f0f2f5;padding:22px;border-radius:12px;font-size:16px;line-height:1.8;overflow:hidden}
+.rqa{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;color:#1a1a2e;background:#f0f2f5;padding:24px;border-radius:12px;font-size:16px;line-height:1.8;overflow:hidden}
 .rqa *{box-sizing:border-box}
-#article-container .rqa p{color:#4a5568;margin:10px 0;line-height:1.85}
-#article-container .rqa h2{font-size:22px;color:#1a1a2e;margin:34px 0 16px;padding:0 0 9px;border-bottom:2px solid #e2e8f0}
-#article-container .rqa h2:before,#article-container .rqa h3:before{display:none}
-#article-container .rqa h3{font-size:17px;color:#44475a;margin:24px 0 12px;padding:0}
-#article-container .rqa code{font-family:"Fira Code",Consolas,monospace;background:#f1f3f5;color:#d63384;padding:1px 5px;border-radius:3px;font-size:.88em;overflow-wrap:anywhere}
-.rqa-hero{background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);color:#fff;border-radius:12px;padding:32px 36px;margin-bottom:24px;position:relative;overflow:hidden}
-.rqa-hero:after{content:"";position:absolute;width:180px;height:180px;border:1px solid rgba(189,147,249,.28);border-radius:50%;right:-70px;top:-80px}
-.rqa-hero .rqa-eyebrow{font-size:12px;letter-spacing:1.2px;color:#bd93f9;font-weight:700;margin-bottom:9px}
-#article-container .rqa .rqa-hero h1{color:#fff;font-size:27px;line-height:1.45;margin:0 0 10px}
-#article-container .rqa .rqa-hero p{color:#cdd6f4;margin:0;max-width:720px}
-.rqa-purpose{background:transparent;border-left:3px solid #bd93f9;padding:7px 0 7px 16px;margin:18px 0 28px;font-weight:700;color:#1a1a2e}
-.rqa-section-head{display:flex;align-items:center;gap:11px;margin:34px 0 16px}
-.rqa-section-chip{width:34px;height:34px;border-radius:8px;background:#f3f0ff;color:#7048e8;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:none}
-.rqa-section-title{font-size:20px;font-weight:800;color:#1a1a2e}
-.rqa-card{background:#fff;border-radius:10px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 4px rgba(0,0,0,.08);border-left:4px solid #868e96}
-.rqa-card.blue{border-left-color:#4dabf7}.rqa-card.green{border-left-color:#51cf66}.rqa-card.orange{border-left-color:#ff922b}.rqa-card.purple{border-left-color:#bd93f9}.rqa-card.red{border-left-color:#ff5555}.rqa-card.teal{border-left-color:#20c997}
-.rqa-card-title{font-size:17px;font-weight:800;color:#1a1a2e;margin-bottom:6px}
-.rqa-card-sub{font-size:14px;color:#6272a4}
-.rqa-grid-2,.rqa-grid-3{display:grid;gap:14px;margin:16px 0}
-.rqa-grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.rqa-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.rqa-map{background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.rqa-map-head,.rqa-map-row{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.2fr);gap:12px;align-items:center}
-.rqa-map-head{font-size:13px;color:#6272a4;padding:12px 18px;background:#f1f3f5;font-weight:700}
-.rqa-map-row{padding:18px;border-top:1px solid #e2e8f0}
-.rqa-map-event{border-left:4px solid var(--map-color);padding-left:12px;font-weight:800;color:#1a1a2e}
-.rqa-map-arrow{text-align:center;color:#adb5bd;font-size:22px}
-.rqa-map-purpose{font-weight:700;color:#1a1a2e}
-.rqa-map-desc{font-size:14px;color:#6272a4;margin-top:2px}
-.rqa-table-scroll{overflow-x:auto;margin:16px 0 24px}
-#article-container .rqa table.rqa-table{width:auto;max-width:100%;border-collapse:collapse;background:#fff;font-size:14px;margin:0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-#article-container .rqa table.rqa-table.full{width:100%;min-width:620px}
-#article-container .rqa table.rqa-table th{background:#f1f3f5;color:#495057;text-align:left;padding:11px 14px;border:0;border-bottom:2px solid #dee2e6;font-weight:700}
-#article-container .rqa table.rqa-table td{background:#fff;color:#4a5568;padding:12px 14px;border:0;border-bottom:1px solid #f1f3f5;vertical-align:top;line-height:1.75}
-#article-container .rqa table.rqa-table tr:last-child td{border-bottom:0}
-.rqa-timeline{margin:20px 0 8px}
-.rqa-tl-row{display:grid;grid-template-columns:78px 18px minmax(0,1fr);min-height:92px}
-.rqa-tl-time{text-align:right;padding:8px 12px 0 0;color:#868e96;font-size:12px;font-weight:700}
-.rqa-tl-axis{position:relative}
-.rqa-tl-axis:before{content:"";position:absolute;left:8px;top:15px;bottom:-8px;width:2px;background:#e2e8f0}
-.rqa-tl-row:last-child .rqa-tl-axis:before{display:none}
-.rqa-tl-dot{position:absolute;left:2px;top:11px;width:14px;height:14px;border-radius:50%;background:var(--tl-color);border:3px solid #fff;box-shadow:0 0 0 1px var(--tl-color)}
-.rqa-tl-card{background:transparent;border:0;border-bottom:1px solid #dce3ed;padding:9px 4px 18px 14px;margin:0 0 10px 10px}
-.rqa-tl-title{font-weight:800;color:#1a1a2e}
-.rqa-badge{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:2px 8px;margin-top:7px}
-.rqa-badge.blue{background:#e7f5ff;color:#1971c2}.rqa-badge.green{background:#ebfbee;color:#2f9e44}.rqa-badge.orange{background:#fff4e6;color:#d9480f}.rqa-badge.purple{background:#f3f0ff;color:#7048e8}.rqa-badge.red{background:#fff5f5;color:#c92a2a}.rqa-badge.gray{background:#f1f3f5;color:#495057}.rqa-badge.teal{background:#e6fcf5;color:#0f9177}
-.rqa-concept{background:#fff;border-top:4px solid var(--concept-color);border-radius:10px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.rqa-concept-label{font-size:14px;color:#6272a4;margin-bottom:5px}
-.rqa-concept-title{font-size:17px;font-weight:800;color:#1a1a2e}
-.rqa-steps{list-style:none;padding:0;margin:18px 0;counter-reset:rqa-step}
-.rqa-steps li{position:relative;padding:7px 0 24px 48px;color:#4a5568}
-.rqa-steps li:before{counter-increment:rqa-step;content:counter(rqa-step);position:absolute;left:0;top:5px;width:30px;height:30px;background:#4dabf7;color:#fff;font-size:12px;font-weight:800;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.rqa-steps li:after{content:"";position:absolute;left:14px;top:36px;bottom:0;width:2px;background:#e2e8f0}
-.rqa-steps li:last-child:after{display:none}
-.rqa-step-title{font-weight:800;color:#1a1a2e;margin-bottom:2px}
-.rqa-step-desc{font-size:14px;color:#6272a4}
-.rqa-note{display:flex;gap:12px;background:#fff9db;border:1px solid #ffd43b;border-radius:8px;padding:14px 16px;margin:16px 0;color:#664d03}
-.rqa-note.info{background:#e7f5ff;border-color:#a5d8ff;color:#1971c2}
-.rqa-note.danger{background:#fff5f5;border-color:#ffa8a8;color:#c92a2a}
-.rqa-note.ok{background:#ebfbee;border-color:#b2f2bb;color:#2f9e44}
-.rqa-note-icon{font-size:20px;flex:none}
-.rqa-note-body{min-width:0}
-#article-container .rqa .rqa-note-body p{color:inherit;margin:0}
-.rqa-flow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:22px 0}
-.rqa-flow-process{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr) 22px minmax(0,1fr)}
-.rqa-flow-process .rqa-flow-node{min-width:0}
-.rqa-flow-node{background:#fff;border:2px solid var(--node-color,#4dabf7);border-radius:8px;padding:11px 15px;min-width:135px;text-align:center;color:var(--node-ink,#1971c2);font-weight:800}
-.rqa-flow-node small{display:block;font-size:12px;color:#6272a4;font-weight:500;margin-top:4px}
-.rqa-flow-arrow{color:#adb5bd;font-size:22px;font-weight:700}
-.rqa-arch{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:18px 0}
-.rqa-arch-layer{border:2px solid var(--layer-color);background:var(--layer-bg);border-radius:10px;padding:15px;text-align:center}
-.rqa-arch-title{font-weight:800;color:var(--layer-ink);font-size:17px}
-.rqa-arch-desc{font-size:13px;color:#6272a4;margin-top:4px}
-.rqa-arch-arrow{text-align:center;color:#adb5bd;font-size:22px;line-height:1.2;padding:5px 0}
-.rqa-pill-row{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:10px}
-.rqa-pill{font-size:12px;font-weight:700;padding:4px 9px;border-radius:4px;background:#f3f0ff;color:#7048e8}
-.rqa-branch{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin:18px 0}
-.rqa-branch-root{max-width:360px;margin:0 auto;background:#f3f0ff;border:2px solid #bd93f9;color:#7048e8;border-radius:28px;padding:12px 16px;text-align:center;font-weight:800}
-.rqa-branch-stem{width:2px;height:24px;background:#ced4da;margin:0 auto}
-.rqa-branch-line{height:20px;border-top:2px solid #ced4da;border-left:2px solid #ced4da;border-right:2px solid #ced4da;margin:0 12.5%}
-.rqa-branch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.rqa-branch-node{background:#fff;border:2px solid var(--branch-color);border-radius:9px;padding:13px 10px;text-align:center;color:var(--branch-ink);font-weight:800;min-width:0}
-.rqa-branch-node small{display:block;color:#6272a4;font-weight:500;font-size:12px;margin-top:5px}
-.rqa-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
-.rqa-compare-col{min-width:0}
-.rqa-compare-head{background:#f1f3f5;border-top:4px solid #868e96;border-radius:10px;padding:15px 17px;font-weight:800;color:#1a1a2e}
-.rqa-compare-head.modern{background:#f3f0ff;border-color:#bd93f9}
-.rqa-compare-node{position:relative;background:#fff;border:1px solid #e2e8f0;border-left:4px solid #adb5bd;border-radius:10px;padding:15px 17px;margin-top:28px;color:#4a5568}
-.rqa-compare-node.modern{border-left-color:#bd93f9}
-.rqa-compare-node:before{content:"↓";position:absolute;top:-28px;left:calc(50% - 7px);color:#adb5bd;font-size:20px}
-.rqa-diagram{overflow-x:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:18px 0}
-.rqa-diagram svg{display:block;width:100%;min-width:0;height:auto;font-family:"Segoe UI","Microsoft JhengHei",sans-serif}
-.rqa-caption{font-size:13px;color:#6272a4;margin:8px 0 20px}
-.rqa-summary{background:#1e1e2e;color:#cdd6f4;border-radius:10px;padding:18px 20px;margin:20px 0}
-.rqa-summary-title{color:#fff;font-weight:800;margin-bottom:10px}
-.rqa-summary ul{margin:0;padding-left:21px}
-.rqa-summary li{margin:7px 0}
-.rqa-pipeline{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1.15fr) 34px minmax(0,1fr);align-items:center;border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:22px 0;margin:20px 0}
-.rqa-pipe-node{min-width:0;text-align:center;padding:12px 8px;border-top:3px solid var(--pipe-color,#4dabf7)}
-.rqa-pipe-kicker{font-size:11px;letter-spacing:.5px;color:#868e96;font-weight:700;text-transform:uppercase}
-.rqa-pipe-title{font-weight:800;color:var(--pipe-ink,#1971c2);margin:3px 0}
-.rqa-pipe-desc{font-size:12px;color:#6272a4;line-height:1.55}
-.rqa-pipe-arrow{text-align:center;color:#94a3b8;font-size:20px}
-.rqa-pipe-arrow small{display:block;font-size:10px;font-weight:700;line-height:1.2}
-.rqa-role-lines{border-top:1px solid #dce3ed;border-bottom:1px solid #dce3ed;margin:18px 0}
-.rqa-role-line{display:grid;grid-template-columns:120px 28px minmax(0,1fr);gap:8px;padding:12px 4px;border-bottom:1px dashed #dce3ed;align-items:center}
-.rqa-role-line:last-child{border-bottom:0}
-.rqa-role-label{font-weight:800;color:#1a1a2e}.rqa-role-arrow{text-align:center;color:#94a3b8}.rqa-role-desc{color:#4a5568}
-.rqa-decision{margin:22px 0;text-align:center}
-.rqa-decision-start{display:inline-block;border-bottom:3px solid #4dabf7;padding:9px 20px;font-weight:800;color:#1971c2}
-.rqa-decision-line{width:2px;height:20px;background:#cbd5e1;margin:0 auto}
-.rqa-decision-question{display:inline-flex;min-height:74px;min-width:220px;align-items:center;justify-content:center;background:#fff7ed;border:2px solid #ff922b;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%);padding:14px 30px;font-weight:800;color:#d9480f}
-.rqa-decision-branches{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px;margin-top:28px}
-.rqa-decision-branches:before{content:"";position:absolute;left:25%;right:25%;top:-15px;border-top:2px solid #cbd5e1}
-.rqa-decision-path{position:relative;border-top:3px solid var(--path-color);padding:14px 8px 0;color:#4a5568}
-.rqa-decision-path:before{content:"";position:absolute;left:50%;top:-17px;height:14px;border-left:2px solid #cbd5e1}
-.rqa-decision-answer{position:absolute;left:50%;top:-38px;transform:translateX(-50%);font-size:12px;font-weight:800;color:var(--path-ink)}
-.rqa-decision-title{font-weight:800;color:var(--path-ink);margin-bottom:3px}
-.rqa-status-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;margin:16px 0 22px}
-.rqa-status-item{padding:13px 14px;border-right:1px dashed #cbd5e1;color:#4a5568}
-.rqa-status-item:last-child{border-right:0}
-.rqa-status-code{font-weight:800;color:var(--status-color);margin-bottom:3px}
-.rqa-job-key{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0 8px;color:#4a5568}
-.rqa-job-key span{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-bottom:2px solid var(--key-color);font-size:13px;font-weight:700}
-.rqa-job-meta{display:grid;gap:4px;margin-top:8px;text-align:left;font-size:12px;color:#6272a4;font-weight:500}
-.rqa-job-meta span{display:block;border-top:1px dashed #dce3ed;padding-top:4px}
-.rqa-inline-note{border-left:3px solid var(--note-color,#ff922b);padding:6px 0 6px 14px;margin:17px 0;color:#4a5568}
-.rqa-inline-note strong{color:var(--note-ink,#d9480f)}
-.rqa-conclusion{border-top:1px solid #b2f2bb;border-bottom:1px solid #b2f2bb;padding:13px 4px;margin:20px 0;color:#2f9e44;font-weight:700}
-@media(max-width:760px){.rqa{padding:14px 10px}.rqa-hero{padding:25px 20px}.rqa-grid-2,.rqa-grid-3,.rqa-branch-grid,.rqa-compare{grid-template-columns:1fr}.rqa-map-head,.rqa-map-row{grid-template-columns:minmax(0,1fr) 30px minmax(0,1.2fr);gap:5px;padding-left:10px;padding-right:10px}.rqa-branch-line{display:none}.rqa-branch-stem{height:16px}.rqa-tl-row{grid-template-columns:60px 18px minmax(0,1fr)}.rqa-flow,.rqa-flow-process{display:flex;align-items:stretch;flex-direction:column}.rqa-flow-arrow{transform:rotate(90deg);text-align:center}.rqa-pipeline{grid-template-columns:1fr;padding:12px 0}.rqa-pipe-arrow{transform:rotate(90deg);padding:2px}.rqa-pipe-arrow small{display:none}.rqa-role-line{grid-template-columns:96px 20px minmax(0,1fr)}.rqa-decision-branches{gap:18px}.rqa-status-strip{grid-template-columns:1fr}.rqa-status-item{border-right:0;border-bottom:1px dashed #cbd5e1}.rqa-status-item:last-child{border-bottom:0}.rqa-diagram svg{min-width:840px}.rqa-diagram.alt svg{min-width:860px}.rqa-diagram.race svg{min-width:760px}}
+#article-container .rqa h2{font-size:23px;color:#1a1a2e;margin:0 0 18px;padding:0 0 9px;border-bottom:2px solid #bd93f9}
+#article-container .rqa h3{font-size:18px;color:#16213e;margin:30px 0 12px;padding:0}
+#article-container .rqa p{color:#364153;line-height:1.85;margin:14px 0}
+#article-container .rqa code{font-family:Consolas,monospace;background:#e9e8f8;color:#7048e8;padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+#article-container .rqa strong{color:#1a1a2e}
+.rqa-lead{font-size:18px;font-weight:650;color:#16213e;border-left:4px solid #bd93f9;padding:8px 0 8px 14px}
+.rqa-figure{background:#fff;border:1px solid #dce3ed;border-radius:10px;padding:14px;margin:16px 0 22px;overflow-x:auto}
+.rqa-figure .mermaid{min-width:0}
+.rqa-figure .mermaid svg{max-width:100%;height:auto}
+.rqa-proposal svg{display:block;margin:0 auto}
+.rqa-caption{font-size:14px;color:#627085;margin:7px 0 20px}
+.rqa-table-wrap{overflow-x:auto;margin:18px 0 24px}
+#article-container .rqa table{width:100%;border-collapse:collapse;background:#fff;font-size:14px;margin:0}
+#article-container .rqa table th{background:#e9e8f8;color:#373357;font-weight:700;text-align:left;padding:11px 13px;border:0;border-bottom:2px solid #c7b9f4}
+#article-container .rqa table td{background:#fff;color:#364153;padding:11px 13px;border:0;border-bottom:1px solid #e7ebf1;vertical-align:top;line-height:1.65}
+#article-container .rqa table tr:last-child td{border-bottom:0}
+.rqa-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.rqa-lane{background:#fff;border-top:3px solid #4dabf7;border-bottom:1px solid #dce3ed;padding:15px 16px}
+.rqa-lane.shop{border-top-color:#20c997}
+.rqa-lane strong{display:block;margin-bottom:3px}
+.rqa-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.rqa-split>div{background:#fff;border-left:3px solid #bd93f9;padding:12px 14px}
+.rqa-split strong{display:block}
+.rqa-note{border-left:4px solid #ff922b;background:#fff9ec;padding:12px 15px;margin:18px 0;color:#4a5568}
+.rqa-note.blue{border-left-color:#4dabf7;background:#eff7ff}
+.rqa-note.red{border-left-color:#ff5555;background:#fff2f2}
+#article-container .rqa ul{margin:12px 0 18px;padding-left:24px}
+#article-container .rqa li{margin:8px 0;color:#364153}
+@media(max-width:760px){.rqa{padding:15px 10px}.rqa-lanes,.rqa-split{grid-template-columns:1fr}.rqa-figure{padding:6px}.rqa-figure::before,.rqa-table-wrap::before{content:"左右滑動查看完整內容 →";display:block;color:#627085;font-size:12px;margin:0 0 8px}.rqa-figure svg{width:620px!important;max-width:none!important}.rqa-figure.rqa-proposal::before{content:none}.rqa-figure.rqa-proposal svg{width:auto!important;max-width:100%!important}.rqa-table-wrap table{min-width:580px}}
 </style>
-
 <div class="rqa">
-<div class="rqa-hero">
-<div class="rqa-eyebrow">REGULAR PURCHASE NOTIFICATION</div>
-<h1>購買會自動發生，重要的事也要主動告知</h1>
-<p>定期購只需設定一次，之後便依週期自動建立訂單。消費者不會每次親自操作，因此需要通知，才能掌握進度與異常。</p>
+<h2>定期購通知 Queue：商店與消費者的通知路徑</h2>
+<div class="rqa-figure" role="img" aria-label="定期購通知架構：三支排程 Job 建立商店及消費者通知，由共通 Retry Job 首送和重試；終止通知 Job 自行發送；Archive Job 將符合條件的舊通知搬到 notify_queue_bak。">
+{% mermaid %}
+flowchart TD
+  C["通知排程"] --> N["NMQ Task"]
+  E["Regular Purchase API<br/>終止事件"] --> N
+  subgraph W["Regular Purchase V2 Worker"]
+    P["Stock / Create / Failed Notify Job<br/>建立排程通知"]
+    R["RegularNotifyQueueRetryJob<br/>首送與重試"]
+    U["RegularOrderUnsubscribeNotifyJob<br/>建立並發送終止通知"]
+    A["RegularNotifyQueueArchiveJob<br/>歸檔舊通知"]
+  end
+  N --> P
+  N --> R
+  N --> U
+  N --> A
+  D[("PostgreSQL<br/>regular_order / regular_product<br/>shop_info / member_info")] -->|查詢通知對象與內容| P
+  P -->|寫入 status 0| Q[("PostgreSQL<br/>notify_queue")]
+  U -->|建立或沿用| Q
+  Q -->|五種排程通知| R
+  Q -->|符合歸檔條件| A
+  A -->|備份並刪除主表列| B[("notify_queue_bak")]
+  R -->|StockNotify| S1["SCM API<br/>EstimatedQtyNotify"]
+  R -->|四種訂單通知| S2["SCM API<br/>RegularOrder/Notify"]
+  U -->|UnsubscribeNotify| S2
+  S1 --> M["商店<br/>庫存預估通知"]
+  S2 --> V["消費者<br/>訂單與終止通知"]
+{% endmermaid %}
 </div>
-<div class="rqa-purpose">在適當的時間，把正確的定期購資訊，可靠地通知需要知道的人。</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">01</div>
-<div class="rqa-section-title">發生什麼事，要讓消費者知道什麼？</div>
+<h3>三支排程 Job 建立商店與消費者通知</h3>
+<p class="rqa-lead">定期購通知系統中，商店需要知道未來三週要備多少貨，商店想通知消費者建單、付款與終止的情況如何。</p>
+<p>排程先把備貨預估、建單前提醒和建單失敗通知存進 Queue。發送 Job 接手待發紀錄，SCM 呼叫失敗時也能從 Queue 找回符合重試條件的通知。</p>
+<ul>
+<li><code>RegularOrderStockNotifyJob</code> 查 PostgreSQL <code>regular_order</code>、<code>regular_product</code> 與 <code>shop_info</code>，依商店彙整未來三週的商品與贈品預計出貨量，將 <code>StockNotify</code> 寫入 <code>notify_queue</code>。</li>
+<li><code>RegularCreateOrderNotifyJob</code> 查 <code>regular_order</code>、<code>shop_info</code> 與 <code>member_info</code>，依配送日距執行日三天的訂單付款方式建立建單前通知，寫入 <code>notify_queue</code>。</li>
+<li><code>RegularOrderFailedNotifyJob</code> 查 <code>regular_order</code>、<code>shop_info</code> 與 <code>member_info</code>，為配送日距執行日一天且有建單錯誤碼的訂單建立失敗通知，寫入 <code>notify_queue</code>。</li>
+</ul>
+<h3>商店與消費者通知的 SCM 入口</h3>
+<p>商店的備貨通知帶商品與贈品的預估量，消費者的訂單通知帶會員與訂單資訊。Worker 依通知用途呼叫對應的 SCM API。</p>
+<div class="rqa-lanes">
+<div class="rqa-lane shop"><strong>商店：備貨消息</strong><code>RegularNotifyQueueRetryJob</code> 將 <code>StockNotify</code> 的商品與贈品預估量送到 SCM <code>EstimatedQtyNotify</code>。</div>
+<div class="rqa-lane"><strong>消費者：訂單消息</strong>共通 Retry Job 將建單前與失敗通知送到 SCM <code>RegularOrder/Notify</code>；終止通知由 <code>RegularOrderUnsubscribeNotifyJob</code> 送到同一 API。</div>
 </div>
-<div class="rqa-map" role="group" aria-label="三種定期購事件與通知目的對照">
-<div class="rqa-map-head">
-<div>定期購事件</div>
-<div></div>
-<div>通知的目的</div>
-</div>
-<div class="rqa-map-row">
-<div class="rqa-map-event" style="--map-color:#4dabf7">即將建立訂單</div>
-<div class="rqa-map-arrow" aria-hidden="true">→</div>
-<div>
-<div class="rqa-map-purpose">事先準備</div>
-<div class="rqa-map-desc">確認是否需要調整。</div>
-</div>
-</div>
-<div class="rqa-map-row">
-<div class="rqa-map-event" style="--map-color:#ff922b">商品庫存不足</div>
-<div class="rqa-map-arrow" aria-hidden="true">→</div>
-<div>
-<div class="rqa-map-purpose">知道購買可能受影響</div>
-<div class="rqa-map-desc">這一期可能無法正常購買。</div>
-</div>
-</div>
-<div class="rqa-map-row">
-<div class="rqa-map-event" style="--map-color:#ff5555">付款或建立訂單失敗</div>
-<div class="rqa-map-arrow" aria-hidden="true">→</div>
-<div>
-<div class="rqa-map-purpose">知道這次未完成</div>
-<div class="rqa-map-desc">可能需要採取行動。</div>
-</div>
-</div>
-</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">02</div>
-<div class="rqa-section-title">通知需要做到哪些事？</div>
-</div>
-<div class="rqa-table-scroll">
-<table class="rqa-table full">
-<thead>
-<tr><th>需求</th><th>要解決的問題</th></tr>
-</thead>
-<tbody>
-<tr><td>對象與內容正確</td><td>真的發生這件事，才通知對應的人。</td></tr>
-<tr><td>及時通知</td><td>需要事先知道的事，不能太晚收到。</td></tr>
-<tr><td>不漏送</td><td>通知量再多，也不能只送出一部分。</td></tr>
-<tr><td>失敗能補送</td><td>短暫的系統或網路問題，不應讓通知消失。</td></tr>
-<tr><td>避免重複</td><td>系統重新執行，不應一直寄相同內容。</td></tr>
-<tr><td>處理過時通知</td><td>問題已解決或時機已過，需決定是否補送。</td></tr>
-<tr><td>結果可追查</td><td>客服與維運能查到是否發送、時間與失敗原因。</td></tr>
-</tbody>
-</table>
-</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">03</div>
-<div class="rqa-section-title">同一件事重送，與下一期通知有何不同？</div>
-</div>
-<p>以「庫存不足通知」為例，是否需要再次通知，不能只看通知類型，還要看它是不是同一個業務事件。</p>
-<div class="rqa-timeline" role="group" aria-label="本期與下一期通知的時間軸範例">
-<div class="rqa-tl-row">
-<div class="rqa-tl-time">本期</div>
-<div class="rqa-tl-axis"><div class="rqa-tl-dot" style="--tl-color:#4dabf7"></div></div>
-<div class="rqa-tl-card" style="--tl-color:#4dabf7">
-<div class="rqa-tl-title">第一次發現商品庫存不足，通知消費者</div>
-<div class="rqa-badge blue">需要通知</div>
-</div>
-</div>
-<div class="rqa-tl-row">
-<div class="rqa-tl-time">仍是本期</div>
-<div class="rqa-tl-axis"><div class="rqa-tl-dot" style="--tl-color:#ff922b"></div></div>
-<div class="rqa-tl-card" style="--tl-color:#ff922b">
-<div class="rqa-tl-title">系統重新執行，同一件事又準備寄一次</div>
-<div class="rqa-badge orange">應避免重複</div>
-</div>
-</div>
-<div class="rqa-tl-row">
-<div class="rqa-tl-time">下一期</div>
-<div class="rqa-tl-axis"><div class="rqa-tl-dot" style="--tl-color:#20c997"></div></div>
-<div class="rqa-tl-card" style="--tl-color:#20c997">
-<div class="rqa-tl-title">新的購買再次遇到庫存不足</div>
-<div class="rqa-badge teal">可能是新的必要通知</div>
-</div>
-</div>
-</div>
+<h3>RegularNotifyQueueRetryJob：排程通知首送與重試</h3>
+<p>新通知和發送失敗的通知由同一支 Job 接手。<code>RegularNotifyQueueRetryJob</code> 從 <code>notify_queue</code> 讀取狀態 <code>0</code> 的新通知首送，也挑選符合條件的失敗通知重試。</p>
+<h3>RegularOrderUnsubscribeNotifyJob：終止通知</h3>
+<p>訂單終止時，發送由終止事件觸發。Regular Purchase API 為該事件建立 NMQ Task。<code>RegularOrderUnsubscribeNotifyJob</code> 依商店 ID、訂單 ID 與通知類型查詢 <code>notify_queue</code>，建立或沿用 <code>UnsubscribeNotify</code> 通知列，呼叫 SCM <code>RegularOrder/Notify</code>，再將發送結果寫回該列。SCM 回報失敗時，Job 拋出例外，由 NMQ 重試這筆 Task。</p>
+<h3>NMQ Task 與 notify_queue 通知列</h3>
+<p>排查「排程跑完了，這筆通知送了嗎」需要兩份紀錄。NMQ Task 記錄一次 Job 執行，PostgreSQL <code>notify_queue</code> 記錄單筆通知的內容與發送進度。三支建立通知的 Job 完成後，新列的 <code>nq_send_status</code> 仍是待發的 <code>0</code>。要追 SCM 呼叫結果，可用 <code>nq_pk</code> 找通知列，查看發送狀態、次數和時間。</p>
+<div class="rqa-table-wrap"><table><thead><tr><th>要追什麼</th><th>NMQ Task</th><th><code>notify_queue</code></th></tr></thead><tbody>
+<tr><td>工作單位</td><td>一次指定 Job 的執行</td><td>一筆以 <code>nq_pk</code> 識別的通知</td></tr>
+<tr><td>再次處理</td><td>NMQ 重試失敗的終止通知 Task</td><td><code>RegularNotifyQueueRetryJob</code> 再挑符合條件的排程通知列</td></tr>
+<tr><td>查詢重點</td><td>指定 Job 的 Task 是否執行或失敗</td><td><code>nq_type</code>、<code>nq_send_status</code>、<code>nq_sended_count</code>、<code>nq_send_time</code></td></tr>
+</tbody></table></div>
+<div class="rqa-note blue">本文依目前可取得的 V2 Worker 程式說明；各市場部署版本尚未核對。跨 Pod 鎖、逐筆領取與 SCM 固定識別碼屬於「改進提案」分頁。</div>
 </div>
 <!-- endtab -->
 
-<!-- tab 把「通知」記錄下來 -->
+<!-- tab 建立與防重 -->
 <div class="rqa">
-<div class="rqa-hero">
-<div class="rqa-eyebrow">QUEUE AS A DURABLE TODO LIST</div>
-<h1>需要的不只是發送紀錄，而是一份可持續處理的通知待辦清單</h1>
-<p>通知資料不只回答之前做過什麼，也要讓發送程式知道還有哪些工作尚未完成。</p>
+<h2>通知建立與 notify_queue 查重</h2>
+<div class="rqa-figure" role="img" aria-label="通知建立與查重：三支排程通知 Job 查到既有列便略過，終止通知 Job 查到既有列則沿用；查不到時都在 notify_queue 新增狀態零的通知列。">
+{% mermaid %}
+flowchart TD
+  P["三支排程通知 Job"] --> K{"notify_queue<br/>已有同條件列？"}
+  U["終止通知 Job"] --> K
+  K -->|排程通知已有列| X["建立 Job 略過建列"]
+  K -->|終止通知已有列| Y["終止 Job 沿用舊列"]
+  K -->|沒有| I["建立 Job 寫入 status 0"]
+{% endmermaid %}
 </div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">01</div>
-<div class="rqa-section-title">通知資料如何同時成為紀錄與待辦？</div>
-</div>
-<div class="rqa-pipeline" role="group" aria-label="通知從業務事件流向 SCM 的資料生命週期">
-<div class="rqa-pipe-node" style="--pipe-color:#ff922b;--pipe-ink:#d9480f">
-<div class="rqa-pipe-kicker">觸發</div>
-<div class="rqa-pipe-title">業務事件</div>
-<div class="rqa-pipe-desc">庫存不足、建單前提醒或處理失敗</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>判斷</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#bd93f9;--pipe-ink:#7048e8">
-<div class="rqa-pipe-kicker">處理</div>
-<div class="rqa-pipe-title">通知 Job</div>
-<div class="rqa-pipe-desc">找到對象，組成通知內容</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>寫入</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#4dabf7;--pipe-ink:#1971c2">
-<div class="rqa-pipe-kicker">保存與待辦</div>
-<div class="rqa-pipe-title"><code>notify_queue</code></div>
-<div class="rqa-pipe-desc">保存內容、狀態與嘗試結果，提供待發與失敗通知</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>發送</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#20c997;--pipe-ink:#0f9177">
-<div class="rqa-pipe-kicker">下游</div>
-<div class="rqa-pipe-title">SCM 通知 API</div>
-<div class="rqa-pipe-desc">接收通知並回傳本次處理結果</div>
-</div>
-</div>
-<p><code>notify_queue</code> 位在業務判斷與外部發送之間。如果只是保存發送結果，稱為「通知紀錄表」就足夠；它之所以具有 <code>Queue</code> 的角色，是因為它也參與工作的執行。</p>
-<div class="rqa-role-lines" role="group" aria-label="notify_queue 的兩種責任">
-<div class="rqa-role-line">
-<div class="rqa-role-label">回顧過去</div>
-<div class="rqa-role-arrow">→</div>
-<div class="rqa-role-desc"><strong>通知處理紀錄</strong>：保存之前送了什麼，以及成功或失敗。</div>
-</div>
-<div class="rqa-role-line">
-<div class="rqa-role-label">推進未來</div>
-<div class="rqa-role-arrow">→</div>
-<div class="rqa-role-desc"><strong>通知待辦清單</strong>：保存尚未完成的通知，讓原通知 Job 與 Retry Job 持續取出處理。</div>
-</div>
-</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">02</div>
-<div class="rqa-section-title">什麼情況需要在意通知順序？</div>
-</div>
-<p>處理順序可能依最早、最急或已到發送時間等需求決定，但不能從 <code>Queue</code> 這個名稱直接推定必須先進先出。</p>
-<div class="rqa-decision" role="group" aria-label="是否需要在意通知順序的判斷">
-<div class="rqa-decision-start">準備發送一筆通知</div>
-<div class="rqa-decision-line"></div>
-<div class="rqa-decision-question">是否屬於同一筆定期購？</div>
-<div class="rqa-decision-branches">
-<div class="rqa-decision-path" style="--path-color:#4dabf7;--path-ink:#1971c2">
-<div class="rqa-decision-answer">否</div>
-<div class="rqa-decision-title">不同消費者之間</div>
-<div>通常不需要嚴格保證誰先收到。</div>
-</div>
-<div class="rqa-decision-path" style="--path-color:#ff922b;--path-ink:#d9480f">
-<div class="rqa-decision-answer">是</div>
-<div class="rqa-decision-title">同一筆定期購之內</div>
-<div>檢查後來狀態是否讓舊通知失效，避免恢復後才收到過時的失敗通知。</div>
-</div>
-</div>
-</div>
-<div class="rqa-inline-note" style="--note-color:#bd93f9;--note-ink:#7048e8"><strong>先取出不等於先收到。</strong>中途重試或下游發送延遲，都可能改變收件順序；是否必須先進先出，需要獨立確認。</div>
+<h3>四支通知 Job 的查重欄位</h3>
+<p>同一批資料重新執行時，通知 Job 會先在 <code>notify_queue</code> 查同一商店或訂單的通知。排程通知查到既有列就略過新增，終止通知則沿用既有列，以便接續之前的發送狀態。</p>
+<ul>
+<li><code>RegularOrderStockNotifyJob</code>：建立 <code>StockNotify</code> 前，用 <code>notify_queue.nq_ref_shop</code>（商店 ID）加 <code>nq_type</code> 查重。</li>
+<li><code>RegularCreateOrderNotifyJob</code>：建立 <code>CreditCardOrderNotify</code> 或 <code>CashOnDeliveryOrderNotify</code> 前，用 <code>nq_ref_order</code>（定期購訂單 ID）加 <code>nq_type</code> 查重。</li>
+<li><code>RegularOrderFailedNotifyJob</code>：建立 <code>CreditCardFailedNotify</code> 或 <code>CreateFailedNotify</code> 前，也用 <code>nq_ref_order</code> 加 <code>nq_type</code> 查重。</li>
+<li><code>RegularOrderUnsubscribeNotifyJob</code>：建立或沿用 <code>UnsubscribeNotify</code> 時，用 <code>nq_ref_shop</code>、<code>nq_ref_order</code> 與 <code>nq_type</code> 查重。</li>
+</ul>
+<h3>StockNotify 查重未包含業務週期</h3>
+<p>同一商店開始準備下一期庫存時，上一期的通知列可能仍在主表。<code>RegularOrderStockNotifyJob</code> 以商店 ID 與通知類型查 <code>notify_queue</code>，因此舊列也可能擋下新一期的 <code>StockNotify</code>。</p>
+<h3>RegularNotifyQueueArchiveJob 歸檔舊通知</h3>
+<p>舊的排程通知處理完後，系統把紀錄移到備份表，待發或仍可重試的通知留在主表。<code>RegularNotifyQueueArchiveJob</code> 以執行當下 UTC+8 的當日零點作為截止時間。非終止通知的 <code>nq_create_time</code> 早於截止時間，且發送成功或嘗試達上限時，Job 會將該列從 <code>notify_queue</code> 備份到 <code>notify_queue_bak</code>，再刪除主表列。<code>UnsubscribeNotify</code> 留在主表，供終止事件查重。</p>
+<h3>庫存通知歸檔後，補跑同一期 ExecuteDate</h3>
+<p>假設週一的庫存通知已在週二歸檔。週三用週一的執行日期補跑，Job 會再掃描週一那批預計出貨資料。<code>RegularOrderStockNotifyJob</code> 用 <code>ExecuteDate</code> 選擇出貨資料，但查重仍只比對主表 <code>notify_queue</code> 的商店 ID 和通知類型。查不到原列時，Job 可能再次建立同一期通知。</p>
 </div>
 <!-- endtab -->
 
-<!-- tab 雙層 Queue -->
+<!-- tab 首送與重試 -->
 <div class="rqa">
-<div class="rqa-hero">
-<div class="rqa-eyebrow">TWO QUEUES, TWO WORK UNITS</div>
-<h1>NMQ 安排 Job，<code>notify_queue</code> 管理每一筆通知</h1>
-<p>公司已有共用的 Message Queue 系統，但中央系統不容易直接呈現定期購服務內每一筆通知的狀態，因此仍需要自己的通知佇列表。</p>
+<h2>RegularNotifyQueueRetryJob：首送與重試</h2>
+<div class="rqa-figure" role="img" aria-label="共通 Retry Job 先從 notify_queue 選候選主鍵，再依主鍵重讀通知；狀態零首送，狀態二滿五分鐘後重試；SCM API 結果回寫通知列。">
+{% mermaid %}
+flowchart TD
+  J["RegularNotifyQueueRetryJob"] --> Q[("notify_queue<br/>挑最多 100 個 nq_pk")]
+  Q --> C["依 nq_pk 重讀通知列<br/>並重查商店 Provider"]
+  C --> T{"類型、狀態、次數與時間<br/>仍符合條件？"}
+  T -->|status 0<br/>未達上限| F["首次發送"]
+  T -->|status 2<br/>滿五分鐘且未達上限| R["失敗重試"]
+  T -->|不符條件| X["本輪略過"]
+  F --> S["ScmApiService<br/>呼叫對應通知 API"]
+  R --> S
+  S -->|成功| OK["notify_queue<br/>status 1、次數加一"]
+  S -->|失敗| NG["notify_queue<br/>status 2、次數加一<br/>記錄發送時間"]
+  NG -->|後續 Retry Job 再查| Q
+{% endmermaid %}
 </div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">01</div>
-<div class="rqa-section-title">從排程到發送，用四個檢查點定位問題</div>
-</div>
-<div class="rqa-pipeline" role="group" aria-label="NMQ 到 SCM 的四個故障定位檢查點">
-<div class="rqa-pipe-node" style="--pipe-color:#bd93f9;--pipe-ink:#7048e8">
-<div class="rqa-pipe-kicker">檢查點 01</div>
-<div class="rqa-pipe-title">NMQ</div>
-<div class="rqa-pipe-desc">Job 是否成功排入，或仍在中央 Queue 等待</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>安排執行</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#ff922b;--pipe-ink:#d9480f">
-<div class="rqa-pipe-kicker">檢查點 02</div>
-<div class="rqa-pipe-title">通知 Job</div>
-<div class="rqa-pipe-desc">是否已執行、找到對象並準備通知</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>建立待辦</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#4dabf7;--pipe-ink:#1971c2">
-<div class="rqa-pipe-kicker">檢查點 03</div>
-<div class="rqa-pipe-title"><code>notify_queue</code></div>
-<div class="rqa-pipe-desc">通知是否產生、目前狀態與補送依據</div>
-</div>
-<div class="rqa-pipe-arrow">→<small>呼叫 API</small></div>
-<div class="rqa-pipe-node" style="--pipe-color:#20c997;--pipe-ink:#0f9177">
-<div class="rqa-pipe-kicker">檢查點 04</div>
-<div class="rqa-pipe-title">SCM 通知 API</div>
-<div class="rqa-pipe-desc">是否接受通知並回傳本次處理結果</div>
-</div>
-</div>
-<p>NMQ 負責安排 Job 執行，但定期購對中央排隊過程的可見度有限。自己的通知表從「通知已產生」開始，保存可查詢與可補送的處理進度。</p>
-<div class="rqa-table-scroll">
-<table class="rqa-table full">
-<thead>
-<tr><th>比較面向</th><th>NMQ</th><th><code>notify_queue</code> 表</th></tr>
-</thead>
-<tbody>
-<tr><td>工作單位</td><td>一次 Job 任務</td><td>一筆通知</td></tr>
-<tr><td>例如</td><td>執行一次庫存通知 Job</td><td>寄給某位消費者的庫存不足通知</td></tr>
-<tr><td>關心的進度</td><td>Job 是否執行完成</td><td>各筆通知是否發送成功</td></tr>
-<tr><td>重試的範圍</td><td>重新執行 Job</td><td>補送符合條件的個別通知</td></tr>
-</tbody>
-</table>
-</div>
+<h3>NotifyQueueRepository 選出候選通知</h3>
+<p>候選名單產生後，通知的狀態仍可能改變。發送 Job 先取得一批通知主鍵，輪到每筆時再讀目前的發送狀態，符合條件才呼叫 SCM。<code>RegularNotifyQueueRetryJob</code> 呼叫 <code>NotifyQueueRepository.GetRetryCandidatesAsync</code>，從 PostgreSQL <code>notify_queue</code> 挑出最多 100 個候選 <code>nq_pk</code>，再依下列條件重讀與篩選通知。</p>
+<div class="rqa-table-wrap"><table><thead><tr><th>檢查項目</th><th>現行條件</th><th>結果</th></tr></thead><tbody>
+<tr><td>通知類型</td><td><code>StockNotify</code> 與四種建單／失敗通知</td><td><code>UnsubscribeNotify</code> 由自己的 Job 發送</td></tr>
+<tr><td>商店</td><td><code>shop_info.spi_regular_provider = 'Nine1V2'</code></td><td>候選查詢與依主鍵重讀都只取該 Provider 的商店</td></tr>
+<tr><td>狀態</td><td><code>nq_send_status = 0</code>；或 <code>= 2</code> 且 <code>nq_send_time</code> 距今至少五分鐘</td><td>狀態 <code>0</code> 首送；狀態 <code>2</code> 重試，空發送時間不入選</td></tr>
+<tr><td>次數</td><td><code>nq_sended_count &lt; nq_send_limit</code></td><td>新通知的 <code>nq_send_limit</code> 設為 3，包含首次嘗試</td></tr>
+<tr><td>批次</td><td>按 <code>nq_create_time, nq_pk</code> 排序，每輪最多 100 筆</td><td>其餘符合條件的通知由後續 Job 執行時再選取</td></tr>
+</tbody></table></div>
+<h3>GetRetryCandidatesAsync 依建立時間取件</h3>
+<p>當合格通知超過一批的上限，Job 按建立時間由早到晚取件。<code>GetRetryCandidatesAsync</code> 依 <code>nq_create_time, nq_pk</code> 排序，建立時間相同時用通知主鍵決定順序。<code>notify_queue.nq_priority</code> 不參與排序。</p>
+<h3>ScmApiService 的兩條通知 API</h3>
+<p>備貨通知要把預估量交給商店，訂單通知要把訂單消息交給會員。<code>RegularNotifyQueueRetryJob</code> 依通知列的 <code>nq_type</code> 選擇 SCM API。</p>
+<ul>
+<li><code>StockNotify</code>：<code>ScmApiService.SendEstimatedQtyNotifyAsync</code> 透過 <code>EstimatedQtyClient</code> 呼叫 SCM <code>/v2/RegularOrder/EstimatedQtyNotify</code>，傳入商店 ID、商品與贈品預估量。</li>
+<li>四種建單／失敗通知：<code>ScmApiService.SendRegularOrderNotifyAsync</code> 呼叫 SCM <code>/v2/RegularOrder/Notify</code>，傳入商店 ID、會員 ID、通知類型與訂單通知內容。</li>
+</ul>
+<h3>SCM 回應寫回 notify_queue</h3>
+<p>下一輪發送需要知道這筆通知是否已成功、試過幾次，以及距上次嘗試多久。<code>RegularNotifyQueueRetryJob</code> 將每次發送結果存回原本的通知列。</p>
+<ul>
+<li>SCM API 回報成功：<code>RegularNotifyQueueRetryJob</code> 將 <code>notify_queue.nq_send_status</code> 寫成 <code>1</code>。</li>
+<li>SCM API 回報失敗、呼叫例外或通知內容無效：Job 將 <code>nq_send_status</code> 寫成 <code>2</code>。</li>
+</ul>
+<p>兩種結果都會讓 <code>nq_sended_count</code> 加一並更新 <code>nq_send_time</code>。狀態 <code>1</code> 記錄 SCM API 本次回應成功；收件者的通知結果需查 SCM 下游紀錄。</p>
+<h3>RegularOrderUnsubscribeNotifyJob 發送終止通知</h3>
+<p>終止通知由 NMQ 重跑原 Task。<code>RegularOrderUnsubscribeNotifyJob</code> 從終止 Task 取得通知資料，在 <code>notify_queue</code> 建立或沿用 <code>UnsubscribeNotify</code> 列。既有列已成功或已達發送上限時，Job 會略過該列，其餘情況會呼叫 SCM <code>/v2/RegularOrder/Notify</code>。</p>
+<ul>
+<li>SCM 回報成功：Job 將該列的 <code>nq_send_status</code> 寫成 <code>1</code>。</li>
+<li>SCM 回報失敗：Job 將 <code>nq_send_status</code> 寫成 <code>2</code> 並拋出例外，由 NMQ 重試 Task。</li>
+</ul>
 </div>
 <!-- endtab -->
 
-<!-- tab 不同通知要拆成不同 Job -->
+<!-- tab 重複與併發 -->
 <div class="rqa">
-<div class="rqa-hero">
-<div class="rqa-eyebrow">ONE PURPOSE PER JOB</div>
-<h1>不同通知拆成不同 Job，讓時間、條件與內容各自清楚</h1>
-<p>庫存提醒、建立訂單前提醒與失敗通知不是同一種工作。它們需要不同排程、不同查詢條件，也產生不同內容。</p>
+<h2>重複發送：SCM 呼叫與 notify_queue 回寫</h2>
+<div class="rqa-figure" role="img" aria-label="共通 Retry Job、PostgreSQL notify_queue 與 SCM API 的時序：SCM 接受後若回應遺失或 Queue 回寫中斷，後續 Retry Task 可能再送同一通知。">
+{% mermaid %}
+sequenceDiagram
+  participant J as RegularNotifyQueueRetryJob
+  participant Q as PostgreSQL notify_queue
+  participant S as SCM API
+  J->>Q: 依 nq_pk 重讀 status 0 或符合間隔的 2
+  Q-->>J: 返回通知內容與嘗試次數
+  J->>S: 呼叫對應通知 API
+  alt SCM 回報成功且回寫完成
+    S-->>J: Success
+    J->>Q: 寫入 status 1、次數與時間
+  else SCM 接受但回應遺失
+    Note over J,S: Job 視呼叫失敗
+    J->>Q: 寫入 status 2、次數與時間
+  else SCM 回報後、Queue 回寫前中斷
+    S-->>J: Success
+    Note over J,Q: notify_queue 保留舊狀態
+  end
+  Note over J,S: 後續 Task 可能再次呼叫 SCM
+{% endmermaid %}
 </div>
-<div class="rqa-job-key" aria-label="拆分通知 Job 的三個判斷面向"><span style="--key-color:#4dabf7">◷ 執行時機</span><span style="--key-color:#bd93f9">◇ 判斷條件</span><span style="--key-color:#20c997">→ 通知內容</span></div>
-<p>有些通知需要事前提醒，有些只能在失敗發生後建立。每種通知查詢的資料與業務條件不同，通知對象、內容與下游 API 也需要依目的分開組裝，不應藏在同一支大型 Job 裡。</p>
-<div class="rqa-branch" role="group" aria-label="NMQ 分流到四種通知工作">
-<div class="rqa-branch-root">NMQ 排程與事件觸發</div>
-<div class="rqa-branch-stem"></div>
-<div class="rqa-branch-line"></div>
-<div class="rqa-branch-grid">
-<div class="rqa-branch-node" style="--branch-color:#20c997;--branch-ink:#0f9177">庫存通知 Job<div class="rqa-job-meta"><span>◷ 未來庫存檢查</span><span>◇ 哪些商品庫存不足</span><span>→ <code>StockNotify</code></span></div></div>
-<div class="rqa-branch-node" style="--branch-color:#4dabf7;--branch-ink:#1971c2">建單前通知 Job<div class="rqa-job-meta"><span>◷ 下一期訂單建立前</span><span>◇ 哪些定期購即將建單</span><span>→ 建單前通知</span></div></div>
-<div class="rqa-branch-node" style="--branch-color:#ff5555;--branch-ink:#c92a2a">失敗通知 Job<div class="rqa-job-meta"><span>◷ 付款或建單失敗後</span><span>◇ 哪些失敗需要通知</span><span>→ 失敗通知</span></div></div>
-<div class="rqa-branch-node" style="--branch-color:#bd93f9;--branch-ink:#7048e8">Retry Job<div class="rqa-job-meta"><span>↻ 後續補送</span><span>◇ 只處理既有失敗通知</span><span>→ 不建立新 Queue</span></div></div>
-</div>
-</div>
-<div class="rqa-conclusion">各自獨立後，每支 Job 的業務目的更清楚，也能分別安排排程、調整條件和追查問題。看到 <code>RegularOrderStockNotifyJob</code>，便能直接辨識這次執行要處理庫存通知。</div>
+<h3>SCM 已接受 StockNotify，Worker 未取得成功回應</h3>
+<p>SCM 已接受備貨通知後，回應仍可能在傳回 Worker 的途中遺失。Worker 依收到的呼叫結果記錄發送狀態，因此同一筆通知可能再送一次。以 <code>StockNotify</code> 為例，<code>ScmApiService</code> 可能把這次 <code>EstimatedQtyNotify</code> 呼叫回報為失敗，<code>RegularNotifyQueueRetryJob</code> 便將 <code>notify_queue</code> 的通知列寫為 <code>status 2</code>。後續 Retry Task 可能依同一個 <code>nq_pk</code> 再次呼叫 SCM。</p>
+<h3>SCM 已回報成功，Worker 在回寫前中斷</h3>
+<p>下一輪會依資料庫裡的通知狀態決定是否發送。若 SCM <code>EstimatedQtyNotify</code> 已回報成功，Worker 卻在更新 <code>notify_queue</code> 前中斷，通知列會保留原狀態。後續 <code>RegularNotifyQueueRetryJob</code> Task 可能再次選到這筆 <code>nq_pk</code>，重新呼叫 SCM。</p>
+<h3>兩個 Retry Task 同時讀到同一筆 notify_queue</h3>
+<p>發送前重讀可以看見已寫回的狀態。如果兩個 Worker 都在回寫前讀取同一列，就可能各自發送。兩個 <code>RegularNotifyQueueRetryJob</code> Task 若從 <code>notify_queue</code> 讀到同一個 <code>nq_pk</code>，且狀態都是 <code>0</code>，兩個 Worker 可能各自呼叫一次 SCM。</p>
+<h3>通知建立、發送與回寫的現行保護</h3>
+<p>查同一期通知為何送了兩次，可以先判斷是同一事件建立了多筆通知，還是同一筆通知被多次發送。前者查建列條件，後者看 Worker 的發送與回寫紀錄。</p>
+<div class="rqa-table-wrap"><table><thead><tr><th>重複發生在哪一站</th><th>現行保護</th><th>仍要處理的邊界</th></tr></thead><tbody>
+<tr><td>建立同一業務事件</td><td>三支排程通知 Job 建立前，依商店或訂單與類型查 <code>notify_queue</code></td><td>查詢與新增之間可能競爭；舊列歸檔後，同一期補跑可能重建</td></tr>
+<tr><td>SCM 接受後，本地回寫中斷</td><td><code>RegularNotifyQueueRetryJob</code> 在 SCM 呼叫後才回寫 <code>notify_queue</code> 的狀態與次數</td><td>需評估 SCM 能否用固定識別碼辨認同一事件的重送</td></tr>
+<tr><td>兩個 Retry Task 重疊</td><td>每個 Task 發送前依 <code>nq_pk</code> 重讀 <code>notify_queue</code></td><td>需評估跨 Worker 的獨占領取或鎖</td></tr>
+</tbody></table></div>
+<h3>CronJob 的 Forbid 限制範圍</h3>
+<div class="rqa-note red">排程端的 <code>concurrencyPolicy: Forbid</code> 限制同一 CronJob 的執行重疊。NMQ Worker 依 Task 處理 <code>notify_queue</code>，同一通知能否被多個 Worker 同時發送，取決於 Worker 如何領取該列。目前 <code>RegularNotifyQueueRetryJob</code> 在發送前重讀通知列。</div>
 </div>
 <!-- endtab -->
 
-<!-- tab 重複發送問題 -->
+<!-- tab 改進提案 -->
 <div class="rqa">
-<div class="rqa-hero">
-<div class="rqa-eyebrow">DUPLICATION AND CONCURRENCY</div>
-<h1>重複建立、重複發送與同時處理，是三個不同問題</h1>
-<p>同一支 Job 再次執行、SCM 已接收但狀態尚未回寫，以及兩支 Job 同時撈取，都可能造成重複，但需要在不同邊界處理。</p>
+<h2>改進提案：同一期補跑與通知重送</h2>
+<h3>現況：補跑可能重建通知，重試可能重送</h3>
+<ul>
+<li>補跑同一期時，<code>RegularOrderStockNotifyJob</code> 只查 <code>notify_queue</code>。原列已歸檔時，Job 可能再次建列。</li>
+<li>兩個 <code>RegularNotifyQueueRetryJob</code> Task 可能同時讀到同一筆通知並各自發送。</li>
+<li>SCM 接受通知後，Worker 若在回寫 <code>notify_queue</code> 前中斷，後續 Task 可能重送。</li>
+</ul>
+<h3>建立、領取與 SCM 接受通知的保護邊界</h3>
+<div class="rqa-figure rqa-proposal" role="img" aria-label="改進提案：建列時以業務事件鍵防重，發送時由 Worker 原子領取 notify_queue，呼叫 SCM 時帶固定事件識別碼供下游去重。">
+{% mermaid %}
+flowchart TD
+  E["通知建立 Job<br/>產生業務事件鍵"] --> K[("持久事件紀錄<br/>唯一約束")]
+  K --> Q[("notify_queue<br/>保存事件鍵")]
+  Q --> L["Retry Worker<br/>原子領取或跨 Pod 鎖"]
+  L --> W["Retry Worker<br/>帶固定事件 ID 呼叫 SCM"]
+  W --> S["SCM API<br/>依事件 ID 去重"]
+  S --> U["Retry Worker<br/>回寫 notify_queue"]
+{% endmermaid %}
 </div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">01</div>
-<div class="rqa-section-title">同一個 Job 重做，如何避免重複建立？</div>
-</div>
-<p>在寫入 <code>notify_queue</code> 前，需要先用一組能代表業務事件的條件查詢。查到相同事件已建立時，就略過這筆，而不是只記錄「今天 Job 執行過」。如果只記錄整支 Job 已執行，後面 70 筆通知可能一起被跳過。</p>
-<div class="rqa-decision" role="group" aria-label="通知建立前的防重決策樹">
-<div class="rqa-decision-start">Job 找到通知對象，組成業務識別條件</div>
-<div class="rqa-decision-line"></div>
-<div class="rqa-decision-question">相同業務事件已建立？</div>
-<div class="rqa-decision-branches">
-<div class="rqa-decision-path" style="--path-color:#ff922b;--path-ink:#d9480f">
-<div class="rqa-decision-answer">是</div>
-<div class="rqa-decision-title">略過或沿用既有 Queue</div>
-<div>不再建立相同通知。</div>
-</div>
-<div class="rqa-decision-path" style="--path-color:#20c997;--path-ink:#0f9177">
-<div class="rqa-decision-answer">否</div>
-<div class="rqa-decision-title">建立新的 Queue</div>
-<div>保存這次業務事件的通知。</div>
-</div>
-</div>
-</div>
-<div class="rqa-table-scroll">
-<table class="rqa-table full">
-<thead>
-<tr><th>Job</th><th>建立的通知類型</th><th>目前用來判斷已建立的條件</th><th>查到後的處理</th></tr>
-</thead>
-<tbody>
-<tr><td><code>RegularOrderStockNotifyJob</code></td><td><code>StockNotify</code></td><td>商店 ID ＋ 通知類型</td><td>跳過該商店，不新增。</td></tr>
-<tr><td><code>RegularCreateOrderNotifyJob</code></td><td><code>CreditCardOrderNotify</code>、<code>CashOnDeliveryOrderNotify</code></td><td>定期購訂單 ID ＋ 通知類型</td><td>跳過該筆通知，不新增。</td></tr>
-<tr><td><code>RegularOrderFailedNotifyJob</code></td><td><code>CreditCardFailedNotify</code>、<code>CreateFailedNotify</code></td><td>定期購訂單 ID ＋ 通知類型</td><td>跳過該筆通知，不新增。</td></tr>
-<tr><td><code>RegularOrderUnsubscribeNotifyJob</code></td><td><code>UnsubscribeNotify</code></td><td>商店 ID ＋訂單 ID ＋通知類型</td><td>沿用既有 Queue，不新增。</td></tr>
-<tr><td><code>RegularNotifyQueueRetryJob</code></td><td>處理既有通知</td><td>不適用，不負責新增 Queue。</td><td>撈取既有 Queue 發送並更新狀態。</td></tr>
-</tbody>
-</table>
-</div>
-<div class="rqa-inline-note"><strong>業務日期必須跟著通知事件。</strong>例如 10/9 補跑 10/8 的任務，仍應判斷 10/8 的通知是否存在。現有 Job 條件表沒有日期欄位，因此是否需要把業務日期納入識別鍵，仍要依同一筆 reference 在不同週期是否需要再次通知來確認。</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">02</div>
-<div class="rqa-section-title">SCM 已接受，但成功狀態尚未回寫</div>
-</div>
-<p>目前架構文件使用 <code>nq_send_status</code> 表示通知處理進度，原通知 Job 與 Retry Job 依狀態分工。</p>
-<div class="rqa-status-strip" role="group" aria-label="通知 Queue 的三種發送狀態">
-<div class="rqa-status-item"><div class="rqa-status-code" style="--status-color:#1971c2">0｜待發</div><div>由原通知 Job 處理。</div></div>
-<div class="rqa-status-item"><div class="rqa-status-code" style="--status-color:#c92a2a">2｜失敗</div><div>由 Retry Job 處理。</div></div>
-<div class="rqa-status-item"><div class="rqa-status-code" style="--status-color:#0f9177">1｜成功</div><div>SCM 通知 API 回報成功，不代表收件者已實際收到。</div></div>
-</div>
-<div class="rqa-diagram alt">
-<svg viewBox="0 0 900 760" role="img" aria-labelledby="rqa-seq-title rqa-seq-desc">
-<title id="rqa-seq-title">SCM 接受通知後的正常與中斷分支時序圖</title>
-<desc id="rqa-seq-desc">通知 Job 讀取 Queue 並呼叫 SCM。正常分支會回寫成功狀態，下次不再撈取；中斷分支在回寫前停止，Queue 仍是未完成狀態，下次可能使用相同識別碼再次發送。</desc>
-<defs>
-<marker id="rqa-seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#64748b"></path></marker>
-<marker id="rqa-seq-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#0f9177"></path></marker>
-<marker id="rqa-seq-arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#c92a2a"></path></marker>
-</defs>
-<rect x="50" y="24" width="190" height="52" rx="9" fill="#f3f0ff" stroke="#bd93f9" stroke-width="2"></rect>
-<rect x="355" y="24" width="190" height="52" rx="9" fill="#e7f5ff" stroke="#4dabf7" stroke-width="2"></rect>
-<rect x="660" y="24" width="190" height="52" rx="9" fill="#e6fcf5" stroke="#20c997" stroke-width="2"></rect>
-<text x="145" y="56" text-anchor="middle" font-size="17" font-weight="700" fill="#7048e8">通知 Job</text>
-<text x="450" y="56" text-anchor="middle" font-size="17" font-weight="700" fill="#1971c2">notify_queue</text>
-<text x="755" y="56" text-anchor="middle" font-size="17" font-weight="700" fill="#0f9177">SCM 通知 API</text>
-<g stroke="#cbd5e1" stroke-width="2" stroke-dasharray="7 7">
-<line x1="145" y1="76" x2="145" y2="716"></line>
-<line x1="450" y1="76" x2="450" y2="716"></line>
-<line x1="755" y1="76" x2="755" y2="716"></line>
-</g>
-<g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#rqa-seq-arrow)">
-<line x1="145" y1="126" x2="440" y2="126"></line>
-<line x1="450" y1="174" x2="155" y2="174" stroke-dasharray="6 5"></line>
-<line x1="145" y1="226" x2="745" y2="226"></line>
-<line x1="755" y1="274" x2="155" y2="274" stroke-dasharray="6 5"></line>
-</g>
-<g fill="#475569" font-size="14">
-<text x="292" y="115" text-anchor="middle">讀取 status 0 或 2</text>
-<text x="292" y="163" text-anchor="middle">回傳 Queue 與固定識別碼 A</text>
-<text x="450" y="215" text-anchor="middle">發送 A 與通知內容</text>
-<text x="450" y="263" text-anchor="middle">SCM 接受通知</text>
-</g>
-<rect x="38" y="306" width="824" height="180" rx="10" fill="#f8fffB" stroke="#20c997" stroke-width="2"></rect>
-<rect x="38" y="306" width="116" height="31" rx="8" fill="#20c997"></rect>
-<text x="96" y="327" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">正常完成</text>
-<g fill="none" stroke="#0f9177" stroke-width="2" marker-end="url(#rqa-seq-arrow-green)">
-<line x1="145" y1="367" x2="440" y2="367"></line>
-<line x1="450" y1="429" x2="155" y2="429" stroke-dasharray="6 5"></line>
-</g>
-<g fill="#0f9177" font-size="14">
-<text x="292" y="356" text-anchor="middle">回寫 status = 1</text>
-<text x="292" y="418" text-anchor="middle">下次不再撈取</text>
-</g>
-<rect x="38" y="506" width="824" height="182" rx="10" fill="#fff8f8" stroke="#ff5555" stroke-width="2"></rect>
-<rect x="38" y="506" width="146" height="31" rx="8" fill="#ff5555"></rect>
-<text x="111" y="527" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">回寫前中斷</text>
-<text x="450" y="570" text-anchor="middle" font-size="14" font-weight="700" fill="#c92a2a">Queue 仍是 status 0 或 2，SCM 卻可能已建立通知</text>
-<g fill="none" stroke="#c92a2a" stroke-width="2" marker-end="url(#rqa-seq-arrow-red)">
-<line x1="145" y1="612" x2="440" y2="612"></line>
-<line x1="145" y1="655" x2="745" y2="655"></line>
-</g>
-<g fill="#c92a2a" font-size="14">
-<text x="292" y="601" text-anchor="middle">下次再次讀到未完成狀態</text>
-<text x="450" y="644" text-anchor="middle">使用同一個識別碼 A 再送一次</text>
-</g>
-<rect x="222" y="704" width="456" height="36" rx="8" fill="#f3f0ff" stroke="#bd93f9"></rect>
-<text x="450" y="727" text-anchor="middle" font-size="13" font-weight="700" fill="#7048e8">SCM 也要記錄並辨認 A，才能在下游防重</text>
-</svg>
-</div>
-<div class="rqa-caption">時間由上往下。SCM 接受與本地回寫是兩個動作，中間的中斷空隙無法只靠本地狀態完全消除。</div>
-<div class="rqa-inline-note" style="--note-color:#bd93f9;--note-ink:#7048e8"><strong>跨系統冪等提案：</strong>可以評估使用 Queue PK 作為固定發送識別碼，但 SCM 必須支援以此識別碼防重，而且識別碼的範圍與保存時間要足夠。單純傳送 Queue PK 不會自動產生冪等效果。</div>
-<div class="rqa-section-head">
-<div class="rqa-section-chip">03</div>
-<div class="rqa-section-title">兩個 Job 同時處理同一筆 Queue</div>
-</div>
-<p>如果兩個 Job 都可能處理同一筆 Queue，就需要「同一時間只允許其中一個取得處理權」的機制。重點是，查到可以處理與取得處理權必須一起完成，不能兩邊都先查到資料，準備發送時才各自標記。</p>
-<div class="rqa-table-scroll">
-<table class="rqa-table full">
-<thead>
-<tr><th>比較面向</th><th>整批鎖</th><th>逐筆領取</th></tr>
-</thead>
-<tbody>
-<tr><td>鎖定粒度</td><td>以通知類型為單位，例如 <code>StockNotify</code>。</td><td>以單筆 Queue 為單位。</td></tr>
-<tr><td>可否平行</td><td>同類型一次只由一個 Job 處理。</td><td>多個 Job 可同時處理不同 Queue。</td></tr>
-<tr><td>實作方式</td><td>先取得跨 Pod 的類型鎖，再撈取、發送與回寫。</td><td>由資料庫原子地領取尚未被其他執行者取得的 Queue。</td></tr>
-<tr><td>適合情境</td><td>希望改動較少，先避免同類處理範圍重疊。</td><td>需要平行發送並提高整體處理量。</td></tr>
-</tbody>
-</table>
-</div>
-<div class="rqa-diagram race">
-<svg viewBox="0 0 900 560" role="img" aria-labelledby="rqa-lock-title rqa-lock-desc">
-<title id="rqa-lock-title">通知類型整批鎖設計提案</title>
-<desc id="rqa-lock-desc">Job A 先取得 StockNotify 的跨 Pod 鎖。Job B 同時嘗試取得相同鎖時失敗，因此略過本輪。Job A 在鎖的範圍內完成撈取 Queue、發送與回寫，最後釋放鎖。</desc>
-<defs>
-<marker id="rqa-lock-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#64748b"></path></marker>
-<marker id="rqa-lock-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#0f9177"></path></marker>
-<marker id="rqa-lock-arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#c92a2a"></path></marker>
-</defs>
-<text x="450" y="25" text-anchor="middle" font-size="14" font-weight="700" fill="#7048e8">整批鎖設計提案</text>
-<rect x="55" y="42" width="180" height="50" rx="9" fill="#e7f5ff" stroke="#4dabf7" stroke-width="2"></rect>
-<rect x="355" y="42" width="190" height="50" rx="9" fill="#f3f0ff" stroke="#bd93f9" stroke-width="2"></rect>
-<rect x="665" y="42" width="180" height="50" rx="9" fill="#fff5f5" stroke="#ff5555" stroke-width="2"></rect>
-<text x="145" y="73" text-anchor="middle" font-size="17" font-weight="700" fill="#1971c2">Job A</text>
-<text x="450" y="73" text-anchor="middle" font-size="17" font-weight="700" fill="#7048e8">跨 Pod 鎖</text>
-<text x="755" y="73" text-anchor="middle" font-size="17" font-weight="700" fill="#c92a2a">Job B</text>
-<g stroke="#cbd5e1" stroke-width="2" stroke-dasharray="7 7">
-<line x1="145" y1="92" x2="145" y2="520"></line>
-<line x1="450" y1="92" x2="450" y2="520"></line>
-<line x1="755" y1="92" x2="755" y2="520"></line>
-</g>
-<g fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#rqa-lock-arrow)">
-<line x1="145" y1="140" x2="440" y2="140"></line>
-<line x1="755" y1="250" x2="460" y2="250"></line>
-</g>
-<g fill="none" stroke="#0f9177" stroke-width="2" marker-end="url(#rqa-lock-arrow-green)">
-<line x1="450" y1="190" x2="155" y2="190" stroke-dasharray="6 5"></line>
-<line x1="145" y1="463" x2="440" y2="463"></line>
-</g>
-<g fill="none" stroke="#c92a2a" stroke-width="2" marker-end="url(#rqa-lock-arrow-red)">
-<line x1="450" y1="300" x2="745" y2="300" stroke-dasharray="6 5"></line>
-</g>
-<g fill="#475569" font-size="14">
-<text x="292" y="129" text-anchor="middle">取得 StockNotify 鎖</text>
-<text x="603" y="239" text-anchor="middle">嘗試取得相同鎖</text>
-</g>
-<text x="292" y="179" text-anchor="middle" font-size="14" font-weight="700" fill="#0f9177">取得成功</text>
-<text x="603" y="289" text-anchor="middle" font-size="14" font-weight="700" fill="#c92a2a">未取得，本輪略過</text>
-<rect x="63" y="333" width="164" height="88" rx="9" fill="#f8fafc" stroke="#4dabf7" stroke-width="2"></rect>
-<text x="145" y="359" text-anchor="middle" font-size="14" font-weight="700" fill="#1971c2">鎖定範圍</text>
-<text x="145" y="383" text-anchor="middle" font-size="13" fill="#475569">撈取 Queue → 發送</text>
-<text x="145" y="405" text-anchor="middle" font-size="13" fill="#475569">→ 回寫處理結果</text>
-<text x="292" y="452" text-anchor="middle" font-size="14" fill="#0f9177">完成後釋放鎖</text>
-<rect x="245" y="500" width="410" height="38" rx="8" fill="#f3f0ff" stroke="#bd93f9"></rect>
-<text x="450" y="524" text-anchor="middle" font-size="13" font-weight="700" fill="#7048e8">同類型的處理範圍不會重疊</text>
-</svg>
-</div>
-<div class="rqa-inline-note" style="--note-color:#ff5555;--note-ink:#c92a2a"><strong>設計邊界：</strong>鎖必須涵蓋「撈取、發送、回寫」，且所有 Job 都遵守同一規則。鎖也必須能跨 Pod 共用，例如 PostgreSQL advisory lock；C# <code>lock</code> 無法協調不同 Pod。這是待評估的設計提案，不代表現況已採用。</div>
-<div class="rqa-table-scroll">
-<table class="rqa-table full">
-<thead>
-<tr><th>問題</th><th>需要保護的邊界</th></tr>
-</thead>
-<tbody>
-<tr><td>重複建立 Queue</td><td>業務事件識別條件，必要時搭配唯一約束。</td></tr>
-<tr><td>SCM 已接受後重送</td><td>下游也支援固定發送識別碼與冪等處理。</td></tr>
-<tr><td>多個 Job 同時處理</td><td>跨 Pod 的分散式鎖，或資料庫原子領取。</td></tr>
-</tbody>
-</table>
-</div>
+<h3>同一期補跑：以業務事件鍵查重</h3>
+<p>補跑同一期時要找得到舊事件，新增下一期時則要建立新事件。提案讓 <code>RegularOrderStockNotifyJob</code> 將商店 ID、通知類型與業務週期組成事件鍵，寫入有唯一約束的獨立事件紀錄，再將事件鍵存入 <code>notify_queue</code>。通知列歸檔後，補跑仍可查到同一期事件。<code>RegularCreateOrderNotifyJob</code> 與 <code>RegularOrderFailedNotifyJob</code> 可先用訂單 ID 與通知類型驗證事件鍵，確認是否還需要商店或週期才能區分不同事件。</p>
+<h3>兩個 Retry Task 重疊：由 Worker 領取處理權</h3>
+<p>不同 Pod 同時處理通知時，需要共同確認哪個 Worker 可以發送。<code>C# lock</code> 的範圍是單一程序。提案比較兩種跨 Worker 協調方式。</p>
+<ul>
+<li>逐筆領取：由資料庫以單一原子操作把 <code>notify_queue</code> 的通知列交給一個 Worker。</li>
+<li>整批加鎖：同類通知的 Worker 共用跨 Pod 鎖，鎖定涵蓋查詢、SCM 呼叫和資料庫回寫。</li>
+</ul>
+<div class="rqa-table-wrap"><table><thead><tr><th>怎麼分配處理權</th><th>整批跨 Pod 鎖</th><th>資料庫逐筆原子領取</th></tr></thead><tbody>
+<tr><td>鎖的範圍</td><td>同一通知類型的一批處理</td><td>單筆 <code>notify_queue</code></td></tr>
+<tr><td>同時處理</td><td>同類型一次由一個 Worker 處理</td><td>多個 Worker 可各領不同通知</td></tr>
+<tr><td>中斷時</td><td>核對鎖的逾時與釋放</td><td>核對領取租期與重新接手</td></tr>
+</tbody></table></div>
+<h3>SCM 已接受請求：以固定事件 ID 辨認重送</h3>
+<p>SCM 要辨認回寫中斷後送來的同一通知，需要兩次請求帶相同的事件 ID。提案讓 <code>RegularNotifyQueueRetryJob</code> 呼叫 SCM 時帶固定事件 ID，由 SCM 比對新請求的 ID 與已接受事件的 ID。<code>nq_pk</code> 能識別同一列的重試。若歸檔後重新建列，同一事件取得新主鍵，仍需沿用原本的業務事件鍵。</p>
+<h3>三項提案落地前的核對項目</h3>
+<div class="rqa-table-wrap"><table><thead><tr><th>方案</th><th>對應風險</th><th>落地前要核對</th></tr></thead><tbody>
+<tr><td>業務週期鍵＋唯一約束</td><td>重複建列與歸檔後補跑</td><td>用相同商店、通知類型與週期補跑，比對新算出的事件鍵和獨立紀錄的舊鍵。確認同一期取得相同鍵，下一期取得不同鍵，並確認舊列如何補值。</td></tr>
+<tr><td>原子領取或跨 Pod 鎖</td><td>兩個 Retry Task 同時發送</td><td>讓兩個 Worker 同時處理同一筆 <code>nq_pk</code>，檢查 SCM 呼叫紀錄，確認同一租期或鎖定期間只有一個 Worker 發送，再檢查持有者中斷後的接手行為。</td></tr>
+<tr><td>SCM 固定事件 ID 去重</td><td>SCM 已接受、本地回寫中斷</td><td>核對 SCM API 契約是否支援事件 ID 及保存期限。在有效期限內用相同事件 ID 重送，確認 SCM 只建立一筆通知結果。</td></tr>
+</tbody></table></div>
 </div>
 <!-- endtab -->
 
